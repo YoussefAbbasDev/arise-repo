@@ -1,6 +1,6 @@
 pkgname=arise-branding
 pkgver=1.1
-pkgrel=4
+pkgrel=5
 pkgdesc="ARise Linux branding: release identity, GRUB theme, palette, wallpaper, skel"
 arch=('any')
 url="https://arise-linux.vercel.app/"
@@ -22,7 +22,7 @@ package() {
   install -Dm644 "$srcdir/background.png" "$pkgdir/usr/share/arise/wallpapers/arise.png"
   install -Dm644 "$srcdir/background.png" "$pkgdir/usr/share/backgrounds/arise.png"
 
-  install -Dm644 "$srcdir/motd"                "$pkgdir/etc/motd"
+  install -Dm644 "$srcdir/motd"                "$pkgdir/usr/share/arise/branding/motd"
 
   install -Dm644 "$srcdir/colors.sh"            "$pkgdir/usr/share/arise/branding/colors.sh"
   install -Dm755 "$srcdir/arise-apply-branding" "$pkgdir/usr/bin/arise-apply-branding"
@@ -33,4 +33,5 @@ package() {
   install -dm755 "$pkgdir/usr/share/arise"
   echo "$pkgver" > "$pkgdir/usr/share/arise/version"
 }
+
 

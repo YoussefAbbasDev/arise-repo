@@ -2,6 +2,7 @@ post_install() {
   install -Dm644 /usr/share/arise/branding/os-release  /usr/lib/os-release
   install -Dm644 /usr/share/arise/branding/issue       /etc/issue
   install -Dm644 /usr/share/arise/branding/lsb-release /etc/lsb-release
+  install -Dm644 /usr/share/arise/branding/motd        /etc/motd
   echo ":: ARise branding applied. Run 'arise-apply-branding' for the GRUB theme."
 }
 post_upgrade() {
