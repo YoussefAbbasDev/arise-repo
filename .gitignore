@@ -1,0 +1,7 @@
+# build artifacts
+pkgbuilds/*/src/
+pkgbuilds/*/pkg/
+pkgbuilds/*/*.pkg.tar.*
+pkgbuilds/*/.fakeroot
+vendor/*.pkg.tar.*
+*.old

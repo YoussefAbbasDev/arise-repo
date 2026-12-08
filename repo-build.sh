@@ -28,8 +28,8 @@ cp pkgbuilds/*/*.pkg.tar.zst x86_64/
 [ -d vendor ] && cp vendor/*.pkg.tar.zst x86_64/ 2>/dev/null || true
 
 ( cd x86_64 && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst >/dev/null )
-cp x86_64/arise-repo.db.tar.zst x86_64/arise-repo.db
-cp x86_64/arise-repo.files.tar.zst x86_64/arise-repo.files
+cp --remove-destination x86_64/arise-repo.db.tar.zst x86_64/arise-repo.db
+cp --remove-destination x86_64/arise-repo.files.tar.zst x86_64/arise-repo.files
 
 if [ -d /opt ] && [ -w /opt ]; then
     ln -sfn "$REPO/x86_64" /opt/arise-repo 2>/dev/null || true
