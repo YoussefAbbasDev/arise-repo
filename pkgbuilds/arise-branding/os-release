@@ -1,0 +1,15 @@
+NAME="ARise Linux"
+PRETTY_NAME="ARise Linux"
+ID=arise
+ID_LIKE=arch
+BUILD_ID=rolling
+VERSION_ID=1.0
+VERSION="1.0 (Rolling)"
+VERSION_CODENAME=arise
+ANSI_COLOR="38;2;147;112;219"
+HOME_URL="https://arise-linux.vercel.app/"
+DOCUMENTATION_URL="https://arise-linux.vercel.app/docs"
+SUPPORT_URL="https://arise-linux.vercel.app/community"
+BUG_REPORT_URL="https://arise-linux.vercel.app/issues"
+LOGO=arise-logo
+MAINTAINER="Youssef (eljo)"

@@ -1,0 +1,35 @@
+#!/bin/bash
+# arise-theme - switch ARise colour scheme (pywal) or wallpaper
+set -euo pipefail
+THEMEDIR=/usr/share/arise/themes
+
+apply() {
+    local f="$1"
+    wal --theme "$f" >/dev/null 2>&1 || { echo "error: pywal failed on $f" >&2; exit 1; }
+    command -v hyprctl >/dev/null 2>&1 && hyprctl reload >/dev/null 2>&1 || true
+    pkill -SIGUSR2 -x waybar 2>/dev/null || true
+    echo "ARise: applied $(basename "${f%.json}")"
+}
+
+case "${1:-list}" in
+    list)
+        find "$THEMEDIR" -name '*.json' -printf '%f\n' 2>/dev/null | sed 's/\.json$//' | sort
+        ;;
+    set)
+        [[ -n ${2:-} ]] || { echo "usage: arise-theme set <name>" >&2; exit 1; }
+        f="$THEMEDIR/$2.json"
+        [[ -f $f ]] || { echo "unknown theme: $2" >&2; exit 1; }
+        apply "$f"
+        ;;
+    image)
+        [[ -f ${2:-} ]] || { echo "usage: arise-theme image <wallpaper>" >&2; exit 1; }
+        wal -i "$2" -n -q
+        hyprctl reload >/dev/null 2>&1 || true
+        pkill -SIGUSR2 -x waybar 2>/dev/null || true
+        echo "ARise: colours from $2"
+        ;;
+    *)
+        echo "usage: arise-theme list | set <name> | image <file>" >&2
+        exit 1
+        ;;
+esac

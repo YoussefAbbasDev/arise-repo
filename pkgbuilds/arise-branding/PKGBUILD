@@ -1,0 +1,29 @@
+pkgname=arise-branding
+pkgver=1.1
+pkgrel=2
+pkgdesc="ARise Linux branding: release identity, GRUB theme, palette, skel"
+arch=('any')
+url="https://arise-linux.vercel.app/"
+license=('custom')
+depends=()
+install=arise-branding.install
+source=('os-release' 'issue' 'lsb-release' 'theme.txt' 'background.png' 'colors.sh' 'arise-apply-branding' 'skel.tar.gz')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm644 "$srcdir/os-release"   "$pkgdir/usr/share/arise/branding/os-release"
+  install -Dm644 "$srcdir/issue"        "$pkgdir/usr/share/arise/branding/issue"
+  install -Dm644 "$srcdir/lsb-release"  "$pkgdir/usr/share/arise/branding/lsb-release"
+
+  install -Dm644 "$srcdir/theme.txt"      "$pkgdir/usr/share/grub/themes/arise/theme.txt"
+  install -Dm644 "$srcdir/background.png" "$pkgdir/usr/share/grub/themes/arise/background.png"
+
+  install -Dm644 "$srcdir/colors.sh"            "$pkgdir/usr/share/arise/branding/colors.sh"
+  install -Dm755 "$srcdir/arise-apply-branding" "$pkgdir/usr/bin/arise-apply-branding"
+
+  install -dm755 "$pkgdir/usr/share/arise/skel"
+  tar -xzf "$srcdir/skel.tar.gz" -C "$pkgdir/usr/share/arise/skel"
+
+  install -dm755 "$pkgdir/usr/share/arise"
+  echo "$pkgver" > "$pkgdir/usr/share/arise/version"
+}

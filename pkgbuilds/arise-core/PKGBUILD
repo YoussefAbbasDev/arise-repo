@@ -1,0 +1,23 @@
+pkgname=arise-core
+pkgver=1.1
+pkgrel=1
+pkgdesc="ARise Linux command line tools: theme, update, sync, info"
+arch=('any')
+url="https://arise-linux.vercel.app/"
+license=('GPL')
+depends=('bash' 'pacman-contrib' 'python-pywal' 'fastfetch')
+source=('arise-theme' 'arise-update' 'arise-sync' 'arise-info' 'sddm-switcher'
+        'gruvbox.json' 'nord.json' 'tokyonight.json' 'cyberpunk.json')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm755 "$srcdir/arise-theme"    "$pkgdir/usr/bin/arise-theme"
+  install -Dm755 "$srcdir/arise-update"   "$pkgdir/usr/bin/arise-update"
+  install -Dm755 "$srcdir/arise-sync"     "$pkgdir/usr/bin/arise-sync"
+  install -Dm755 "$srcdir/arise-info"     "$pkgdir/usr/bin/arise-info"
+  install -Dm755 "$srcdir/sddm-switcher"  "$pkgdir/usr/bin/sddm-switcher"
+  install -Dm644 "$srcdir/gruvbox.json"    "$pkgdir/usr/share/arise/themes/gruvbox.json"
+  install -Dm644 "$srcdir/nord.json"       "$pkgdir/usr/share/arise/themes/nord.json"
+  install -Dm644 "$srcdir/tokyonight.json" "$pkgdir/usr/share/arise/themes/tokyonight.json"
+  install -Dm644 "$srcdir/cyberpunk.json"  "$pkgdir/usr/share/arise/themes/cyberpunk.json"
+}

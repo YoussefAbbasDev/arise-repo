@@ -1,0 +1,16 @@
+pkgname=arise-installer
+pkgver=1.1
+pkgrel=1
+pkgdesc="ARise Linux guided installer (dialog TUI)"
+arch=('any')
+url="https://arise-linux.vercel.app/"
+license=('GPL')
+depends=('dialog' 'parted' 'dosfstools' 'grub' 'efibootmgr' 'arch-install-scripts')
+source=('arise-install' 'target-packages.txt' 'arise-dialogrc')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm755 "$srcdir/arise-install" "$pkgdir/usr/bin/arise-install"
+  install -Dm644 "$srcdir/target-packages.txt" "$pkgdir/usr/share/arise/target-packages.txt"
+  install -Dm644 "$srcdir/arise-dialogrc" "$pkgdir/etc/arise-dialogrc"
+}

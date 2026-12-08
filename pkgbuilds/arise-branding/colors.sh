@@ -1,0 +1,8 @@
+#!/bin/sh
+# ARise Linux brand palette
+ARISE_PRIMARY="#9370db"
+ARISE_PRIMARY_RGB="147;112;219"
+ARISE_BG="#0b0b12"
+ARISE_FG="#c9c9d6"
+ARISE_MUTED="#6f6f85"
+ARISE_ACCENT="#4fc1e9"

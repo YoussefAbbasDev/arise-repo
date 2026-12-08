@@ -1,0 +1,35 @@
+#!/bin/bash
+# Apply ARise Linux boot branding (GRUB distributor + theme).
+set -euo pipefail
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "run as root: sudo arise-apply-branding" >&2
+    exit 1
+fi
+
+GRUB_DEFAULT_FILE=/etc/default/grub
+[ -f "$GRUB_DEFAULT_FILE" ] || { echo "no $GRUB_DEFAULT_FILE" >&2; exit 1; }
+
+set_kv() {
+    local key="$1" value="$2" file="$3"
+    if grep -qE "^[#[:space:]]*${key}=" "$file"; then
+        sed -i -E "s|^[#[:space:]]*${key}=.*|${key}=${value}|" "$file"
+    else
+        printf '%s=%s\n' "$key" "$value" >> "$file"
+    fi
+}
+
+set_kv GRUB_DISTRIBUTOR '"ARise Linux"' "$GRUB_DEFAULT_FILE"
+set_kv GRUB_THEME '"/usr/share/grub/themes/arise/theme.txt"' "$GRUB_DEFAULT_FILE"
+
+if command -v grub-mkconfig >/dev/null 2>&1; then
+    tmp=/boot/grub/grub.cfg.new
+    if grub-mkconfig -o "$tmp" && grep -q 'menuentry' "$tmp"; then
+        mv "$tmp" /boot/grub/grub.cfg
+        echo ":: GRUB updated."
+    else
+        rm -f "$tmp"
+        echo "!! grub-mkconfig failed, previous grub.cfg kept" >&2
+        exit 1
+    fi
+fi

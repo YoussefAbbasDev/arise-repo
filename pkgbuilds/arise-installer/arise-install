@@ -1,0 +1,208 @@
+#!/bin/bash
+# ARise Linux guided installer (dialog TUI)
+# Sections: disk -> user -> packages -> bootloader
+set -uo pipefail
+
+if [[ ${EUID} -ne 0 ]]; then
+    exec sudo -- "$0" "$@"
+fi
+
+export DIALOGRC=/etc/arise-dialogrc
+TITLE="ARise Linux Installer"
+BACKTITLE="ARise Linux 1.1  |  arise-linux.vercel.app"
+DIA=dialog
+
+die() { $DIA --title "$TITLE" --msgbox "ERROR: $*\n\nInstallation aborted." 12 70; clear; exit 1; }
+msg() { $DIA --backtitle "$BACKTITLE" --title "$TITLE" --msgbox "$1" 15 72; }
+yesno() { $DIA --backtitle "$BACKTITLE" --title "$TITLE" --yesno "$1" 12 72; }
+
+cleanup_mounts() {
+    for m in /mnt/boot /mnt; do
+        mountpoint -q "$m" 2>/dev/null && umount -R "$m" 2>/dev/null
+    done
+}
+
+trap 'cleanup_mounts' EXIT
+
+# ---------- 1. intro ----------
+$DIA --backtitle "$BACKTITLE" --title "$TITLE" --yesno "
+  ARise Linux Installer
+
+  This will install ARise Linux on your disk.
+  An internet connection is required.
+
+  WARNING: the selected disk will be WIPED.
+
+  Continue?" 16 72 || { clear; exit 0; }
+
+# ---------- 2. disk ----------
+mapfile -t DISKS < <(lsblk -dpno NAME,SIZE,MODEL | grep -vE 'loop|sr[0-9]|zram|ram[0-9]')
+[[ ${#DISKS[@]} -gt 0 ]] || die "No disks found."
+
+ARGS=()
+for i in "${!DISKS[@]}"; do
+    ARGS+=("$i" "${DISKS[$i]}")
+done
+CH=$( $DIA --backtitle "$BACKTITLE" --title "Select target disk" --menu "Choose the disk to install on:" 20 78 10 "${ARGS[@]}" 3>&1 1>&2 2>&3 ) || { clear; exit 0; }
+DISK=$(echo "${DISKS[$CH]}" | awk '{print $1}')
+DSIZE=$(echo "${DISKS[$CH]}" | awk '{print $2}')
+
+yesno "ALL DATA on $DISK ($DSIZE) will be destroyed.\n\nAre you absolutely sure?" || { clear; exit 0; }
+
+# ---------- 3. identity ----------
+HOSTNAME=$( $DIA --backtitle "$BACKTITLE" --title "Hostname" --inputbox "Computer name:" 10 60 "arise" 3>&1 1>&2 2>&3 ) || exit 0
+[[ $HOSTNAME =~ ^[a-zA-Z0-9-]+$ ]] || die "Invalid hostname."
+
+USERNAME=$( $DIA --backtitle "$BACKTITLE" --title "Username" --inputbox "Your username (lowercase):" 10 60 "arise" 3>&1 1>&2 2>&3 ) || exit 0
+[[ $USERNAME =~ ^[a-z][a-z0-9_-]*$ ]] || die "Invalid username."
+
+while :; do
+    P1=$( $DIA --backtitle "$BACKTITLE" --title "Password" --insecure --passwordbox "Password for $USERNAME:" 10 60 3>&1 1>&2 2>&3 ) || exit 0
+    P2=$( $DIA --backtitle "$BACKTITLE" --title "Password" --insecure --passwordbox "Repeat password:" 10 60 3>&1 1>&2 2>&3 ) || exit 0
+    [[ -n "$P1" && "$P1" == "$P2" ]] && break
+    msg "Passwords do not match (or empty). Try again."
+done
+
+TZ_ITEMS=("Africa/Cairo" "Egypt" off "Europe/London" "UK" off "Europe/Berlin" "Germany" off "America/New_York" "US East" off "Asia/Dubai" "UAE" off "UTC" "UTC" off)
+TZ=$( $DIA --backtitle "$BACKTITLE" --title "Timezone" --radiolist "Select timezone:" 18 60 8 "${TZ_ITEMS[@]}" 3>&1 1>&2 2>&3 ) || exit 0
+
+LOCALE=$( $DIA --backtitle "$BACKTITLE" --title "Language" --menu "System language:" 14 60 4 \
+    1 "English (en_US)" 2 "Arabic (ar_EG)" 3>&1 1>&2 2>&3 ) || exit 0
+case "$LOCALE" in
+    2) LANG_CODE="ar_EG.UTF-8" ;;
+    *) LANG_CODE="en_US.UTF-8" ;;
+esac
+
+GPU=$( $DIA --backtitle "$BACKTITLE" --title "Graphics" --menu "GPU driver:" 16 64 5 \
+    1 "Automatic (Intel / AMD / Nouveau)" \
+    2 "NVIDIA (proprietary)" \
+    3 "Virtual machine (VMware/VirtualBox)" 3>&1 1>&2 2>&3 ) || exit 0
+
+$DIA --backtitle "$BACKTITLE" --title "Summary" --yesno "
+  Disk      : $DISK ($DSIZE)
+  Hostname  : $HOSTNAME
+  User      : $USERNAME
+  Timezone  : $TZ
+  Language  : $LANG_CODE
+  GPU       : $GPU
+
+  Proceed with installation?" 18 72 || { clear; exit 0; }
+
+# ---------- 4. partition ----------
+clear
+echo "== Partitioning $DISK =="
+if [[ -d /sys/firmware/efi ]]; then
+    UEFI=1
+    parted -s "$DISK" mklabel gpt
+    parted -s "$DISK" mkpart ESP fat32 1MiB 513MiB
+    parted -s "$DISK" set 1 esp on
+    parted -s "$DISK" mkpart root ext4 513MiB 100%
+else
+    UEFI=0
+    parted -s "$DISK" mklabel gpt
+    parted -s "$DISK" mkpart bios_grub 1MiB 2MiB
+    parted -s "$DISK" set 1 bios_grub on
+    parted -s "$DISK" mkpart boot ext4 2MiB 1026MiB
+    parted -s "$DISK" mkpart root ext4 1026MiB 100%
+fi
+
+if [[ $UEFI -eq 1 ]]; then
+    PART_ESP="${DISK}1"; PART_ROOT="${DISK}2"
+else
+    PART_BOOT="${DISK}2"; PART_ROOT="${DISK}3"
+fi
+
+partprobe "$DISK" 2>/dev/null; sleep 2
+
+echo "== Formatting =="
+if [[ $UEFI -eq 1 ]]; then
+    mkfs.fat -F32 -n ARISE_ESP "$PART_ESP" || die "mkfs.fat failed"
+else
+    mkfs.ext4 -q -L ARISE_BOOT "$PART_BOOT" || die "mkfs boot failed"
+fi
+mkfs.ext4 -q -L ARISE_ROOT "$PART_ROOT" || die "mkfs root failed"
+
+echo "== Mounting =="
+mount "$PART_ROOT" /mnt || die "mount root failed"
+if [[ $UEFI -eq 1 ]]; then
+    mkdir -p /mnt/boot
+    mount "$PART_ESP" /mnt/boot || die "mount ESP failed"
+else
+    mkdir -p /mnt/boot
+    mount "$PART_BOOT" /mnt/boot || die "mount boot failed"
+fi
+
+# ---------- 5. pacstrap ----------
+TARGET_PKGS="/usr/share/arise/target-packages.txt"
+[[ -f $TARGET_PKGS ]] || die "missing $TARGET_PKGS"
+
+echo "== Installing base system (this takes a while) =="
+pacstrap -K /mnt base linux linux-firmware mkinitcpio grub efibootmgr dosfstools mtools \
+    networkmanager sudo nano vim dialog || die "pacstrap base failed"
+
+echo "== Installing ARise desktop =="
+pacstrap -K /mnt $(cat "$TARGET_PKGS") || die "pacstrap desktop failed"
+
+genfstab -U /mnt >> /mnt/etc/fstab || die "genfstab failed"
+
+# ---------- 6. configure ----------
+echo "== Configuring =="
+cp /etc/resolv.conf /mnt/etc/resolv.conf
+
+cat > /mnt/root/setup.sh <<EOF
+set -e
+ln -sf /usr/share/zoneinfo/$TZ /etc/localtime
+hwclock --systohc
+sed -i 's/^#\(en_US.UTF-8\)/\1/' /etc/locale.gen
+sed -i 's/^#\(ar_EG.UTF-8\)/\1/' /etc/locale.gen
+grep -q "^$LANG_CODE" /etc/locale.gen || echo "$LANG_CODE UTF-8" >> /etc/locale.gen
+locale-gen
+echo "LANG=$LANG_CODE" > /etc/locale.conf
+echo "KEYMAP=us" > /etc/vconsole.conf
+echo "$HOSTNAME" > /etc/hostname
+cat > /etc/hosts <<HOSTS
+127.0.0.1 localhost
+::1 localhost
+127.0.1.1 $HOSTNAME.localdomain $HOSTNAME
+HOSTS
+useradd -m -G wheel,video,audio,input,storage -s /bin/bash $USERNAME
+echo "$USERNAME:$P1" | chpasswd
+echo "root:$P1" | chpasswd
+echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
+chmod 440 /etc/sudoers.d/10-wheel
+cp -a /usr/share/arise/skel/. /etc/skel/ 2>/dev/null || true
+systemctl enable NetworkManager sddm fstrim.timer
+mkinitcpio -P
+EOF
+
+if [[ $GPU -eq 2 ]]; then
+    cat >> /mnt/root/setup.sh <<'EOF'
+pacman -S --needed --noconfirm nvidia nvidia-utils nvidia-settings egl-wayland
+echo "options nvidia-drm modeset=1" > /etc/modprobe.d/nvidia.conf
+EOF
+fi
+
+chmod +x /mnt/root/setup.sh
+arch-chroot /mnt /root/setup.sh || die "configuration failed"
+
+# ---------- 7. bootloader ----------
+echo "== Bootloader =="
+if [[ $UEFI -eq 1 ]]; then
+    arch-chroot /mnt grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=ARISE --recheck || die "grub-install failed"
+else
+    arch-chroot /mnt grub-install --target=i386-pc --recheck "$DISK" || die "grub-install failed"
+fi
+arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg || die "grub-mkconfig failed"
+arch-chroot /mnt bash -c 'arise-apply-branding >/dev/null 2>&1 || true'
+
+rm -f /mnt/root/setup.sh
+
+# ---------- 8. done ----------
+msg "Installation finished.
+
+  User: $USERNAME
+  Disk: $DISK
+
+Remove the installation media and reboot."
+clear
+exit 0

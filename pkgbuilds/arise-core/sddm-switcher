@@ -1,0 +1,12 @@
+#!/bin/bash
+# sddm-switcher - change the SDDM theme
+set -euo pipefail
+mapfile -t THEMES < <(ls /usr/share/sddm/themes 2>/dev/null)
+[[ ${#THEMES[@]} -gt 0 ]] || { echo "no themes installed"; exit 1; }
+printf '%s\n' "${THEMES[@]}" | nl -ba
+read -rp "select theme number: " n
+t=${THEMES[$((n-1))]:-}
+[[ -d /usr/share/sddm/themes/$t ]] || { echo "invalid"; exit 1; }
+sudo mkdir -p /etc/sddm.conf.d
+printf '[Theme]\nCurrent=%s\n' "$t" | sudo tee /etc/sddm.conf.d/theme.conf >/dev/null
+echo "SDDM theme set to: $t"

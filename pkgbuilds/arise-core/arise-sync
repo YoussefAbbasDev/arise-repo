@@ -1,0 +1,7 @@
+#!/bin/bash
+# arise-sync - refresh mirrors and sync package databases
+set -euo pipefail
+echo ":: refreshing mirrors (reflector)"
+sudo reflector --latest 15 --sort rate --protocol https --save /etc/pacman.d/mirrorlist
+sudo pacman -Syy
+echo ":: done."

@@ -1,0 +1,46 @@
+name: build-repo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pkgbuilds/**'
+      - 'vendor/**'
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+      options: --privileged
+    steps:
+      - name: base packages
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed base-devel git tar zstd dialog arch-install-scripts
+
+      - uses: actions/checkout@v4
+
+      - name: build repository
+        run: |
+          useradd -m builder
+          chown -R builder .
+          su builder -c './repo-build.sh'
+
+      - name: commit updated repo
+        run: |
+          git config user.name  "arise-ci"
+          git config user.email "ci@arise-linux.local"
+          git add -A x86_64 pkgbuilds/*/skel.tar.gz
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "ci: rebuild repository ($(date -u +%Y-%m-%d))"
+            git push
+          fi

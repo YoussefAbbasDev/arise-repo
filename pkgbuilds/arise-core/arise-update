@@ -1,0 +1,11 @@
+#!/bin/bash
+# arise-update - full system update with a friendly wrapper
+set -euo pipefail
+
+echo ":: ARise Linux - system update"
+echo ":: before: $(pacman -Q linux 2>/dev/null)"
+sudo pacman -Syu --noconfirm --color=auto
+echo
+echo ":: installed kernel: $(pacman -Q linux 2>/dev/null | awk '{print $2}')"
+echo ":: running kernel:   $(uname -r)"
+echo ":: done. Reboot if the kernel changed."
