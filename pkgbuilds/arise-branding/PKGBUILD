@@ -1,7 +1,7 @@
 pkgname=arise-branding
 pkgver=1.1
-pkgrel=2
-pkgdesc="ARise Linux branding: release identity, GRUB theme, palette, skel"
+pkgrel=3
+pkgdesc="ARise Linux branding: release identity, GRUB theme, palette, wallpaper, skel"
 arch=('any')
 url="https://arise-linux.vercel.app/"
 license=('custom')
@@ -17,6 +17,10 @@ package() {
 
   install -Dm644 "$srcdir/theme.txt"      "$pkgdir/usr/share/grub/themes/arise/theme.txt"
   install -Dm644 "$srcdir/background.png" "$pkgdir/usr/share/grub/themes/arise/background.png"
+
+  # desktop wallpaper (same artwork as the GRUB background)
+  install -Dm644 "$srcdir/background.png" "$pkgdir/usr/share/arise/wallpapers/arise.png"
+  install -Dm644 "$srcdir/background.png" "$pkgdir/usr/share/backgrounds/arise.png"
 
   install -Dm644 "$srcdir/colors.sh"            "$pkgdir/usr/share/arise/branding/colors.sh"
   install -Dm755 "$srcdir/arise-apply-branding" "$pkgdir/usr/bin/arise-apply-branding"
