@@ -18,7 +18,7 @@ echo "== building packages =="
 for d in pkgbuilds/*/; do
     name=$(basename "$d")
     echo "-- $name"
-    ( cd "$REPO/$d" && makepkg -f --noconfirm >/dev/null )
+    ( cd "$REPO/$d" && makepkg -f --noconfirm --nodeps >/dev/null )
 done
 
 mkdir -p x86_64
