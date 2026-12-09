@@ -1,0 +1,81 @@
+name: ISO
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          echo 'Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+          pacman-key --init
+          pacman-key --populate archlinux
+          pacman -Sy --noconfirm --needed archlinux-keyring
+          pacman -Su --noconfirm
+          pacman -S --noconfirm --needed \
+            archiso squashfs-tools libisoburn mtools dosfstools syslinux \
+            zstd erofs-utils libarchive github-cli
+          pacman -Scc --noconfirm
+          df -h /
+
+      - name: Assemble profile and local repo
+        run: |
+          mkdir -p /build
+          tar xzf iso/profile.tar.gz -C /build
+
+          mkdir -p /opt/arise-repo /build/airootfs/opt/arise-repo
+          cp x86_64/*.pkg.tar.zst /opt/arise-repo/
+          cp x86_64/*.pkg.tar.zst /build/airootfs/opt/arise-repo/
+          ( cd /opt/arise-repo && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst )
+          ( cd /build/airootfs/opt/arise-repo && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst )
+
+      - name: Build ISO
+        run: |
+          cd /build
+          mkarchiso -v -w /tmp/work -o /tmp/out .
+          ls -lh /tmp/out
+
+      - name: Split and checksum
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rel
+          ISO=$(ls /tmp/out/*.iso)
+          cp "$ISO" /tmp/rel/
+          NAME=$(basename "$ISO")
+          ( cd /tmp/rel && sha256sum "$NAME" > SHA256SUMS )
+          split -b 1500M -d -a 2 "$ISO" /tmp/rel/arise-iso-part
+          ( cd /tmp/rel && sha256sum arise-iso-part* >> SHA256SUMS )
+          cat > /tmp/rel/assemble.sh <<'EOF'
+          #!/usr/bin/env bash
+          # Reassemble the ARise Linux ISO from the release parts.
+          set -e
+          cat arise-iso-part* > ARise-Linux-1.1-x86_64.iso
+          sha256sum -c SHA256SUMS --ignore-missing
+          EOF
+          chmod +x /tmp/rel/assemble.sh
+          rm -f /tmp/rel/ARise-Linux-*.iso
+          ls -lh /tmp/rel
+          cat /tmp/rel/SHA256SUMS
+
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG=v1.1
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "ARise Linux 1.1" --notes "Arch-based Hyprland live ISO."
+          gh release upload "$TAG" /tmp/rel/* --clobber
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name)  \(.size)"'
