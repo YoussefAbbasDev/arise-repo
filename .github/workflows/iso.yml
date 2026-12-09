@@ -64,7 +64,7 @@ jobs:
           split -b 1500M -d -a 2 "$ISO" /tmp/rel/arise-iso-part
           ( cd /tmp/rel && sha256sum arise-iso-part* >> SHA256SUMS )
 
-          cat > /tmp/rel/assemble.sh <<'EOF'
+          cat > /tmp/rel/assemble.sh <<'SHEOF'
           #!/usr/bin/env bash
           # Reassemble the ARise Linux ISO from the release parts.
           set -e
@@ -72,10 +72,10 @@ jobs:
           cat arise-iso-part* > "$NAME"
           sha256sum -c SHA256SUMS --ignore-missing
           echo "OK -> $NAME"
-          EOF
+          SHEOF
           chmod +x /tmp/rel/assemble.sh
 
-          cat > /tmp/rel/assemble.ps1 <<'EOF'
+          cat > /tmp/rel/assemble.ps1 <<'PSEOF'
           # Reassemble the ARise Linux ISO from the release parts (Windows).
           $ErrorActionPreference = "Stop"
           $name = (Get-Content .\ISO_NAME).Trim()
@@ -87,12 +87,12 @@ jobs:
               $in.Close()
           }
           $out.Close()
-          $hash = (Get-Content .\SHA256SUMS | Where-Object { $_ -match [regex]::Escape($name) })
-          $expected = $hash.Split()[0]
+          $line = Get-Content .\SHA256SUMS | Where-Object { $_ -match [regex]::Escape($name) }
+          $expected = $line.Split()[0]
           $actual = (Get-FileHash $name -Algorithm SHA256).Hash.ToLower()
           if ($actual -ne $expected) { throw "SHA256 mismatch" }
           Write-Host "OK -> $name"
-          EOF
+          PSEOF
 
           rm -f /tmp/rel/ARise-Linux-*.iso
           ls -lh /tmp/rel
@@ -105,19 +105,25 @@ jobs:
           set -euo pipefail
           TAG="v${VERSION}"
           REPO=YoussefAbbasDev/arise-repo
+
+          {
+            echo "ARise Linux ${VERSION} - Arch-based Hyprland live ISO."
+            echo ""
+            echo "New in this release:"
+            echo "- Sunrise identity: logo, lockup, 6 wallpapers (ink, dawn, grid, mono, light, nebula)"
+            echo "- Cairo + Noto Sans Arabic, RTL-ready fontconfig, Arabic locales (ar_EG, ar_SA)"
+            echo "- AR/EN keyboard indicator in waybar (click to toggle)"
+            echo "- Plymouth boot splash with travelling-dot wave (quiet splash, zstd initramfs)"
+            echo "- adw-gtk3-dark + Papirus-Dark desktop theme"
+            echo ""
+            echo "Live credentials: arise / arise (sudo NOPASSWD)"
+            echo "Install: sudo arise-install"
+          } > /tmp/notes.md
+
           gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || \
             gh release create "$TAG" --repo "$REPO" \
               --title "ARise Linux ${VERSION}" \
-              --notes "ARise Linux ${VERSION} — Arch-based Hyprland live ISO.
+              --notes-file /tmp/notes.md
 
-**New in this release**
-- Sunrise identity: logo, lockup, 6 wallpapers (ink, dawn, grid, mono, light, nebula)
-- Cairo + Noto Sans Arabic, full RTL-ready fontconfig, Arabic locales (ar_EG, ar_SA)
-- AR/EN keyboard indicator in waybar (click to toggle)
-- Plymouth boot splash with travelling-dot wave (quiet splash, zstd initramfs)
-- adw-gtk3-dark + Papirus-Dark desktop theme
-
-**Live credentials:** arise / arise (sudo NOPASSWD)
-Install: run \`sudo arise-install\`."
           gh release upload "$TAG" /tmp/rel/* --repo "$REPO" --clobber
           gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[] | "\(.name)  \(.size)"'
