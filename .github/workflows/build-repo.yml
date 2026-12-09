@@ -36,6 +36,7 @@ jobs:
 
       - name: commit updated repo
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config user.name  "arise-ci"
           git config user.email "ci@arise-linux.local"
           git add -A x86_64 pkgbuilds/*/skel.tar.gz
