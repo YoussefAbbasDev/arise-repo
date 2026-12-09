@@ -2,6 +2,22 @@
 
 Arch Linux repository for **ARise Linux** (an Arch-based Hyprland distribution).
 
+## Download the ISO
+
+**ARise Linux 1.1** — live ISO, BIOS + UEFI, guided TUI installer:
+
+<https://github.com/YoussefAbbasDev/arise-repo/releases/tag/v1.1>
+
+The image is split into two parts (GitHub's 2 GB per-asset limit):
+
+```bash
+cat arise-iso-part00 arise-iso-part01 > ARise-Linux-1.1-x86_64.iso
+sha256sum ARise-Linux-1.1-x86_64.iso
+# 3cf80ed91055d401302fc53d08536ef41701967ce15f64273d51487300ce9fbd
+```
+
+Live credentials: `arise` / `arise` (passwordless sudo), installer: `sudo arise-install`.
+
 ## Add the repository
 
 Append to `/etc/pacman.conf`:
@@ -52,10 +68,11 @@ Requires `base-devel`, and optionally `dialog`, `arch-install-scripts`
 
 ## Releasing
 
-`../arise-live/release.sh` builds the ISO and writes `SHA256SUMS`.
+`../arise-live/build.sh` builds the ISO; `release.sh` writes `SHA256SUMS`.
 The ISO itself is published on the releases page, not in this repository.
 
 ## URLs
 
 - Website: <https://arise-linux.vercel.app/>
+- Releases: <https://github.com/YoussefAbbasDev/arise-repo/releases>
 - Repo: <https://youssefabbasdev.github.io/arise-repo/x86_64>
