@@ -75,7 +75,8 @@ jobs:
         run: |
           set -euo pipefail
           TAG=v1.1
-          gh release view "$TAG" >/dev/null 2>&1 || \
-            gh release create "$TAG" --title "ARise Linux 1.1" --notes "Arch-based Hyprland live ISO."
-          gh release upload "$TAG" /tmp/rel/* --clobber
-          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name)  \(.size)"'
+          REPO=YoussefAbbasDev/arise-repo
+          gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$REPO" --title "ARise Linux 1.1" --notes "Arch-based Hyprland live ISO."
+          gh release upload "$TAG" /tmp/rel/* --repo "$REPO" --clobber
+          gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[] | "\(.name)  \(.size)"'
