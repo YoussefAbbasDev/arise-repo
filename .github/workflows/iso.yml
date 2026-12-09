@@ -26,7 +26,7 @@ jobs:
           pacman -Su --noconfirm
           pacman -S --noconfirm --needed \
             archiso squashfs-tools libisoburn mtools dosfstools syslinux \
-            zstd erofs-utils libarchive github-cli
+            zstd erofs-utils libarchive github-cli git
           pacman -Scc --noconfirm
           df -h /
 
