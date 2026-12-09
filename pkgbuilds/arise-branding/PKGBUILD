@@ -1,37 +1,93 @@
 pkgname=arise-branding
-pkgver=1.1
-pkgrel=5
-pkgdesc="ARise Linux branding: release identity, GRUB theme, palette, wallpaper, skel"
+pkgver=1.2
+pkgrel=1
+pkgdesc="ARise Linux identity: logo, wallpapers, fonts, GTK/Plymouth theming, skel"
 arch=('any')
 url="https://arise-linux.vercel.app/"
 license=('custom')
-depends=()
+depends=('fontconfig')
 install=arise-branding.install
-source=('os-release' 'issue' 'lsb-release' 'theme.txt' 'background.png' 'colors.sh' 'arise-apply-branding' 'motd' 'skel.tar.gz')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+source=(
+  'os-release' 'issue' 'lsb-release'
+  'theme.txt' 'background.png'
+  'colors.sh' 'arise-apply-branding' 'motd'
+  'skel.tar.gz'
+  # fonts
+  'Cairo.ttf' 'NotoSansArabic.ttf' 'OFL-Cairo.txt' 'OFL-NotoSansArabic.txt'
+  # desktop defaults
+  '99-arise-fonts.conf' 'gtk-3.0-settings.ini' 'gtk-4.0-settings.ini'
+  # logo
+  'logo.svg' 'logo-mark.svg' 'logo-mono.svg' 'mark-256.png'
+  # wallpapers
+  '01-ink.png' '02-dawn.png' '03-grid.png' '04-mono.png' '05-light.png' '06-nebula.png'
+  # plymouth
+  'arise.plymouth' 'arise.script' 'splash-logo.png' 'dot.png'
+)
+sha256sums=(
+  'SKIP' 'SKIP' 'SKIP'
+  'SKIP' 'SKIP'
+  'SKIP' 'SKIP' 'SKIP'
+  'SKIP'
+  'SKIP' 'SKIP' 'SKIP' 'SKIP'
+  'SKIP' 'SKIP' 'SKIP'
+  'SKIP' 'SKIP' 'SKIP' 'SKIP'
+  'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+  'SKIP' 'SKIP' 'SKIP' 'SKIP'
+)
 
 package() {
+  # ---- release identity -------------------------------------------------
   install -Dm644 "$srcdir/os-release"   "$pkgdir/usr/share/arise/branding/os-release"
   install -Dm644 "$srcdir/issue"        "$pkgdir/usr/share/arise/branding/issue"
   install -Dm644 "$srcdir/lsb-release"  "$pkgdir/usr/share/arise/branding/lsb-release"
-
-  install -Dm644 "$srcdir/theme.txt"      "$pkgdir/usr/share/grub/themes/arise/theme.txt"
-  install -Dm644 "$srcdir/background.png" "$pkgdir/usr/share/grub/themes/arise/background.png"
-
-  # desktop wallpaper (same artwork as the GRUB background)
-  install -Dm644 "$srcdir/background.png" "$pkgdir/usr/share/arise/wallpapers/arise.png"
-  install -Dm644 "$srcdir/background.png" "$pkgdir/usr/share/backgrounds/arise.png"
-
-  install -Dm644 "$srcdir/motd"                "$pkgdir/usr/share/arise/branding/motd"
+  install -Dm644 "$srcdir/motd"         "$pkgdir/usr/share/arise/branding/motd"
 
   install -Dm644 "$srcdir/colors.sh"            "$pkgdir/usr/share/arise/branding/colors.sh"
   install -Dm755 "$srcdir/arise-apply-branding" "$pkgdir/usr/bin/arise-apply-branding"
 
+  # ---- GRUB theme -------------------------------------------------------
+  install -Dm644 "$srcdir/theme.txt"      "$pkgdir/usr/share/grub/themes/arise/theme.txt"
+  install -Dm644 "$srcdir/background.png" "$pkgdir/usr/share/grub/themes/arise/background.png"
+
+  # ---- logo -------------------------------------------------------------
+  install -Dm644 "$srcdir/logo.svg"      "$pkgdir/usr/share/arise/branding/logo.svg"
+  install -Dm644 "$srcdir/logo-mark.svg" "$pkgdir/usr/share/arise/branding/logo-mark.svg"
+  install -Dm644 "$srcdir/logo-mono.svg" "$pkgdir/usr/share/arise/branding/logo-mono.svg"
+  install -Dm644 "$srcdir/logo-mark.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/arise.svg"
+  install -Dm644 "$srcdir/mark-256.png"  "$pkgdir/usr/share/pixmaps/arise.png"
+
+  # ---- wallpapers -------------------------------------------------------
+  install -dm755 "$pkgdir/usr/share/arise/wallpapers" "$pkgdir/usr/share/backgrounds/arise"
+  for wp in 01-ink 02-dawn 03-grid 04-mono 05-light 06-nebula; do
+    install -Dm644 "$srcdir/$wp.png" "$pkgdir/usr/share/arise/wallpapers/$wp.png"
+    install -Dm644 "$srcdir/$wp.png" "$pkgdir/usr/share/backgrounds/arise/$wp.png"
+  done
+  # legacy paths kept so old configs and the installer keep working
+  install -Dm644 "$srcdir/background.png" "$pkgdir/usr/share/arise/wallpapers/arise.png"
+  install -Dm644 "$srcdir/background.png" "$pkgdir/usr/share/backgrounds/arise.png"
+
+  # ---- fonts ------------------------------------------------------------
+  install -Dm644 "$srcdir/Cairo.ttf"          "$pkgdir/usr/share/fonts/arise/Cairo.ttf"
+  install -Dm644 "$srcdir/NotoSansArabic.ttf" "$pkgdir/usr/share/fonts/arise/NotoSansArabic.ttf"
+  install -Dm644 "$srcdir/OFL-Cairo.txt"          "$pkgdir/usr/share/licenses/arise-fonts/OFL-Cairo.txt"
+  install -Dm644 "$srcdir/OFL-NotoSansArabic.txt" "$pkgdir/usr/share/licenses/arise-fonts/OFL-NotoSansArabic.txt"
+
+  # ---- desktop defaults -------------------------------------------------
+  install -Dm644 "$srcdir/99-arise-fonts.conf"  "$pkgdir/etc/fonts/local.conf"
+  install -Dm644 "$srcdir/gtk-3.0-settings.ini" "$pkgdir/etc/gtk-3.0/settings.ini"
+  install -Dm644 "$srcdir/gtk-4.0-settings.ini" "$pkgdir/etc/gtk-4.0/settings.ini"
+
+  # ---- plymouth ---------------------------------------------------------
+  install -Dm644 "$srcdir/arise.plymouth"  "$pkgdir/usr/share/plymouth/themes/arise/arise.plymouth"
+  install -Dm644 "$srcdir/arise.script"    "$pkgdir/usr/share/plymouth/themes/arise/arise.script"
+  install -Dm644 "$srcdir/splash-logo.png" "$pkgdir/usr/share/plymouth/themes/arise/logo.png"
+  install -Dm644 "$srcdir/dot.png"         "$pkgdir/usr/share/plymouth/themes/arise/dot.png"
+
+  # ---- default dotfiles -------------------------------------------------
   install -dm755 "$pkgdir/usr/share/arise/skel"
   tar -xzf "$srcdir/skel.tar.gz" -C "$pkgdir/usr/share/arise/skel"
 
   install -dm755 "$pkgdir/usr/share/arise"
   echo "$pkgver" > "$pkgdir/usr/share/arise/version"
 }
-
-

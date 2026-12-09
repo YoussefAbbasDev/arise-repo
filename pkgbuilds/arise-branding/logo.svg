@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 400" width="1240" height="400">
+  <defs>
+    <linearGradient id="sun" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#05D9E8"/>
+      <stop offset="1" stop-color="#D300C5"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#05D9E8" stop-opacity="0.20"/>
+      <stop offset="0.6" stop-color="#9370DB" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#0B0B12" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="badge" cx="0.5" cy="0.30" r="0.80">
+      <stop offset="0" stop-color="#1C1C33"/>
+      <stop offset="0.62" stop-color="#101020"/>
+      <stop offset="1" stop-color="#07070C"/>
+    </radialGradient>
+    <linearGradient id="word" x1="0" y1="0" x2="1" y2="0.4">
+      <stop offset="0" stop-color="#05D9E8"/>
+      <stop offset="1" stop-color="#D300C5"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(20, 20) scale(0.703125)">
+    <rect width="512" height="512" rx="116" fill="url(#badge)"/>
+    <rect x="0.75" y="0.75" width="510.5" height="510.5" rx="115" fill="none"
+          stroke="#05D9E8" stroke-opacity="0.20" stroke-width="1.5"/>
+    <circle cx="256" cy="300" r="200" fill="url(#glow)"/>
+    <path d="M116 300a140 140 0 0 1 280 0z" fill="url(#sun)"/>
+    <rect x="88" y="292" width="336" height="16" rx="8" fill="#EDEDF5"/>
+    <rect x="176" y="334" width="160" height="11" rx="5.5" fill="#EDEDF5" opacity="0.34"/>
+    <rect x="216" y="362" width="80" height="9" rx="4.5" fill="#EDEDF5" opacity="0.16"/>
+  </g>
+
+  <text x="430" y="248" font-family="Cairo" font-size="176" letter-spacing="-2">
+    <tspan font-weight="700" fill="#EDEDF5">AR</tspan><tspan font-weight="700" fill="url(#word)">ise</tspan>
+  </text>
+  <text x="436" y="316" font-family="Cairo" font-weight="500" font-size="42"
+        fill="#05D9E8" letter-spacing="14">LINUX</text>
+</svg>

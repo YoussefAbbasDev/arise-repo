@@ -41,6 +41,11 @@ jobs:
           ( cd /opt/arise-repo && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst )
           ( cd /build/airootfs/opt/arise-repo && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst )
 
+          VERSION=$(sed -n 's/^iso_version="\(.*\)"/\1/p' /build/profiledef.sh)
+          test -n "$VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "ISO version: $VERSION"
+
       - name: Build ISO
         run: |
           cd /build
@@ -54,17 +59,41 @@ jobs:
           ISO=$(ls /tmp/out/*.iso)
           cp "$ISO" /tmp/rel/
           NAME=$(basename "$ISO")
+          echo "$NAME" > /tmp/rel/ISO_NAME
           ( cd /tmp/rel && sha256sum "$NAME" > SHA256SUMS )
           split -b 1500M -d -a 2 "$ISO" /tmp/rel/arise-iso-part
           ( cd /tmp/rel && sha256sum arise-iso-part* >> SHA256SUMS )
+
           cat > /tmp/rel/assemble.sh <<'EOF'
           #!/usr/bin/env bash
           # Reassemble the ARise Linux ISO from the release parts.
           set -e
-          cat arise-iso-part* > ARise-Linux-1.1-x86_64.iso
+          NAME=$(cat ISO_NAME)
+          cat arise-iso-part* > "$NAME"
           sha256sum -c SHA256SUMS --ignore-missing
+          echo "OK -> $NAME"
           EOF
           chmod +x /tmp/rel/assemble.sh
+
+          cat > /tmp/rel/assemble.ps1 <<'EOF'
+          # Reassemble the ARise Linux ISO from the release parts (Windows).
+          $ErrorActionPreference = "Stop"
+          $name = (Get-Content .\ISO_NAME).Trim()
+          $parts = Get-ChildItem .\arise-iso-part* | Sort-Object Name
+          $out = [System.IO.File]::Create((Join-Path $PWD $name))
+          foreach ($p in $parts) {
+              $in = [System.IO.File]::OpenRead($p.FullName)
+              $in.CopyTo($out)
+              $in.Close()
+          }
+          $out.Close()
+          $hash = (Get-Content .\SHA256SUMS | Where-Object { $_ -match [regex]::Escape($name) })
+          $expected = $hash.Split()[0]
+          $actual = (Get-FileHash $name -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $expected) { throw "SHA256 mismatch" }
+          Write-Host "OK -> $name"
+          EOF
+
           rm -f /tmp/rel/ARise-Linux-*.iso
           ls -lh /tmp/rel
           cat /tmp/rel/SHA256SUMS
@@ -74,9 +103,21 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG=v1.1
+          TAG="v${VERSION}"
           REPO=YoussefAbbasDev/arise-repo
           gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || \
-            gh release create "$TAG" --repo "$REPO" --title "ARise Linux 1.1" --notes "Arch-based Hyprland live ISO."
+            gh release create "$TAG" --repo "$REPO" \
+              --title "ARise Linux ${VERSION}" \
+              --notes "ARise Linux ${VERSION} — Arch-based Hyprland live ISO.
+
+**New in this release**
+- Sunrise identity: logo, lockup, 6 wallpapers (ink, dawn, grid, mono, light, nebula)
+- Cairo + Noto Sans Arabic, full RTL-ready fontconfig, Arabic locales (ar_EG, ar_SA)
+- AR/EN keyboard indicator in waybar (click to toggle)
+- Plymouth boot splash with travelling-dot wave (quiet splash, zstd initramfs)
+- adw-gtk3-dark + Papirus-Dark desktop theme
+
+**Live credentials:** arise / arise (sudo NOPASSWD)
+Install: run \`sudo arise-install\`."
           gh release upload "$TAG" /tmp/rel/* --repo "$REPO" --clobber
           gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[] | "\(.name)  \(.size)"'

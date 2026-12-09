@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=ARise
+Description=ARise Linux boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/arise
+ScriptFile=/usr/share/plymouth/themes/arise/arise.script

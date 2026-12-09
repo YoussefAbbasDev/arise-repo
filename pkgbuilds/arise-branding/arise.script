@@ -1,0 +1,51 @@
+# ARise Linux boot splash (plymouth script plugin)
+
+Window.SetBackgroundTopColor(0.043, 0.043, 0.070);
+Window.SetBackgroundBottomColor(0.024, 0.024, 0.043);
+
+screen_width = Window.GetWidth();
+screen_height = Window.GetHeight();
+
+logo = Image("logo.png");
+logo_sprite = Sprite(logo);
+logo_x = screen_width / 2 - 180;
+logo_y = screen_height / 2 - 210;
+logo_sprite.SetX(logo_x);
+logo_sprite.SetY(logo_y);
+logo_sprite.SetOpacity(1);
+
+# five dots, a light wave travels across them while the system boots
+dot_count = 5;
+dot_spacing = 26;
+dots = [];
+
+for (i = 1; i <= dot_count; i++) {
+    d = Sprite(Image("dot.png"));
+    d.SetX(screen_width / 2 - (dot_count - 1) * dot_spacing / 2 + (i - 1) * dot_spacing - 4);
+    d.SetY(logo_y + 400);
+    d.SetOpacity(0.22);
+    dots[i] = d;
+}
+
+phase = 0;
+
+Plymouth.SetRefreshFunction(function () {
+    phase = phase + 0.02;
+    if (phase > 1) {
+        phase = phase - 1;
+    }
+
+    for (i = 1; i <= dot_count; i++) {
+        offset = i / dot_count - phase;
+        if (offset < 0) {
+            offset = offset + 1;
+        }
+
+        # brightness falls off behind the leading dot
+        value = 1 - offset * 2.2;
+        if (value < 0.22) {
+            value = 0.22;
+        }
+        dots[i].SetOpacity(value);
+    }
+});
