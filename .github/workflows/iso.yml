@@ -73,13 +73,11 @@ jobs:
             done
             ( cd /opt/arise-repo && repo-add -q -s -k "$SIGN_KEYID" arise-repo.db.tar.zst ./*.pkg.tar.zst )
             ( cd /build/airootfs/opt/arise-repo && repo-add -q -s -k "$SIGN_KEYID" arise-repo.db.tar.zst ./*.pkg.tar.zst )
-            ( cd /opt/arise-repo && cp arise-repo.db.tar.zst arise-repo.db && cp arise-repo.db.tar.zst.sig arise-repo.db.sig )
-            ( cd /build/airootfs/opt/arise-repo && cp arise-repo.db.tar.zst arise-repo.db && cp arise-repo.db.tar.zst.sig arise-repo.db.sig )
             gpg --batch --yes --armor --export "$SIGN_KEYID" > /opt/arise-repo/arise-repo.gpg
             cp /opt/arise-repo/arise-repo.gpg /build/airootfs/opt/arise-repo/arise-repo.gpg
           else
-            ( cd /opt/arise-repo && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst && cp arise-repo.db.tar.zst arise-repo.db )
-            ( cd /build/airootfs/opt/arise-repo && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst && cp arise-repo.db.tar.zst arise-repo.db )
+            ( cd /opt/arise-repo && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst )
+            ( cd /build/airootfs/opt/arise-repo && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst )
           fi
 
           VERSION=$(sed -n 's/^iso_version="\(.*\)"/\1/p' /build/profiledef.sh)
