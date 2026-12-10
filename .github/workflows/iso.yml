@@ -107,6 +107,7 @@ jobs:
 
           if [ -n "${SIGN_KEYID:-}" ]; then
             gpg --batch --yes --detach-sign -u "$SIGN_KEYID" /tmp/rel/SHA256SUMS
+            gpg --batch --yes --armor --export "$SIGN_KEYID" > /tmp/rel/arise-repo.gpg
             echo "SHA256SUMS signed with $SIGN_KEYID"
           fi
 
@@ -172,7 +173,7 @@ jobs:
             echo "- Signed repository: packages and databases are GPG-signed"
             echo ""
             echo "Verify the download:"
-            echo "  gpg --recv-keys 09AA2863BA1F65C8DEE1DC6F2D6372D7FD01CD64  # or import arise-repo.gpg"
+            echo "  gpg --import arise-repo.gpg"
             echo "  gpg --verify SHA256SUMS.sig SHA256SUMS"
             echo "  sha256sum -c SHA256SUMS"
             echo ""
