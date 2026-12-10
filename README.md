@@ -1,60 +1,79 @@
 # ARise Linux package repository
 
-Arch Linux repository for **ARise Linux** (an Arch-based Hyprland distribution).
+Arch Linux repository for **ARise Linux** (an Arch-based Hyprland distribution
+with first-class Arabic support). Everything here is served by GitHub Pages at
+<https://youssefabbasdev.github.io/arise-repo/x86_64>.
 
 ## Download the ISO
 
-**ARise Linux 1.1** — live ISO, BIOS + UEFI, guided TUI installer:
+<https://github.com/YoussefAbbasDev/arise-repo/releases>
 
-<https://github.com/YoussefAbbasDev/arise-repo/releases/tag/v1.1>
-
-The image is split into two parts (GitHub's 2 GB per-asset limit):
+The image is split into two parts (GitHub's 2 GB per-asset limit). Reassemble,
+check the checksum and verify the signature:
 
 ```bash
-cat arise-iso-part00 arise-iso-part01 > ARise-Linux-1.1-x86_64.iso
-sha256sum ARise-Linux-1.1-x86_64.iso
-# 3cf80ed91055d401302fc53d08536ef41701967ce15f64273d51487300ce9fbd
+cat arise-iso-part00 arise-iso-part01 > ARise-Linux-x86_64.iso
+gpg --verify SHA256SUMS.sig SHA256SUMS      # import the key first, see below
+sha256sum -c SHA256SUMS --ignore-missing
 ```
+
+On Windows, `assemble.ps1` from the release does the same thing.
 
 Live credentials: `arise` / `arise` (passwordless sudo), installer: `sudo arise-install`.
 
 ## Add the repository
 
-Append to `/etc/pacman.conf`:
+The repository is GPG-signed. Import the key once and locally sign it, then
+add the repository to `/etc/pacman.conf`:
+
+```bash
+sudo pacman-key --add <(curl -fsSL https://youssefabbasdev.github.io/arise-repo/x86_64/arise-repo.gpg)
+sudo pacman-key --lsign-key 09AA2863BA1F65C8DEE1DC6F2D6372D7FD01CD64
+```
 
 ```ini
 [arise-repo]
-SigLevel = Optional TrustAll
+SigLevel = Required DatabaseOptional
 Server = https://youssefabbasdev.github.io/arise-repo/x86_64
 ```
-
-Then:
 
 ```bash
 sudo pacman -Syy
 sudo pacman -S arise-core arise-branding arise-installer
 ```
 
-> The repository is currently **unsigned**. Once signing is set up the `SigLevel`
-> line becomes `Required DatabaseOptional`.
+On an installed ARise system this is done for you: the key ships in
+`/usr/share/arise/arise-repo.gpg` and `sudo arise-keyring` (re)trusts it.
+
+Key fingerprint:
+
+```
+09AA 2863 BA1F 65C8 DEE1  DC6F 2D63 72D7 FD01 CD64
+```
 
 ## Packages
 
 | Package | Description |
 |---|---|
 | `arise-core` | `arise-theme`, `arise-update`, `arise-sync`, `arise-info`, `sddm-switcher` + colour schemes |
-| `arise-branding` | `/etc/os-release`, GRUB theme, palette, default dotfiles (`/usr/share/arise/skel`) |
-| `arise-installer` | guided TUI installer (`arise-install`) |
+| `arise-branding` | `/etc/os-release`, GRUB/Plymouth theme, palette, fonts, wallpapers, default dotfiles (`/usr/share/arise/skel`), `arise-power`, `arise-mode`, `arise-secureboot`, `arise-keyring` |
+| `arise-installer` | guided TUI installer (`arise-install`) with LUKS2 + Lite/Full choice |
+| `yay-bin` | AUR helper |
 | `python-pywal` | vendored AUR dependency |
 | `sddm-astronaut-theme` | vendored AUR login theme |
+
+`brave-bin` is **not** hosted here (its package is ~206 MB). It is built inside
+the ISO CI job, shipped in the live image's local repo, and installed on the
+target by the installer.
 
 ## Layout
 
 ```
-x86_64/          repository (database + packages, served by GitHub Pages)
+x86_64/          repository (database, packages, signatures, serve by Pages)
 pkgbuilds/       PKGBUILDs and sources
 vendor/          third-party prebuilt packages (AUR)
-repo-build.sh    rebuild the whole repository
+iso/             archiso profile tarball + ISO-only extra packages
+repo-build.sh    rebuild the whole repository (and sign it when SIGN_KEY is set)
 ```
 
 ## Building
@@ -63,13 +82,15 @@ repo-build.sh    rebuild the whole repository
 ./repo-build.sh
 ```
 
-Requires `base-devel`, and optionally `dialog`, `arch-install-scripts`
-(for the installer's runtime dependencies check).
+Requires `base-devel`. Set `SIGN_KEY=/path/to/private.asc` to sign every
+package and the database (the CI does this with the `GPG_PRIVATE_KEY` secret).
+Without it the repository is still built, just unsigned.
 
 ## Releasing
 
-`../arise-live/build.sh` builds the ISO; `release.sh` writes `SHA256SUMS`.
-The ISO itself is published on the releases page, not in this repository.
+The ISO is built by `.github/workflows/iso.yml` from `iso/profile.tar.gz`,
+published as split release assets, and `SHA256SUMS`/`SHA256SUMS.sig` are
+attached for verification.
 
 ## URLs
 

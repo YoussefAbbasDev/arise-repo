@@ -14,7 +14,13 @@ post_install() {
 
   # Trust the ARise repository key (skipped in chroots without a keyring).
   if [ -x /usr/bin/arise-keyring ] && [ -d /etc/pacman.d/gnupg ]; then
-    /usr/bin/arise-keyring >/dev/null 2>&1 || true
+    if /usr/bin/arise-keyring >/dev/null 2>&1; then
+      # Existing installations (1.2 and older) still trust everything; now that
+      # the key is in place, require valid signatures for [arise-repo].
+      if [ -f /etc/pacman.conf ] && grep -q '^\[arise-repo\]' /etc/pacman.conf; then
+        sed -i '/^\[arise-repo\]/,/^Server/ s/^SigLevel *=.*/SigLevel = Required DatabaseOptional/' /etc/pacman.conf
+      fi
+    fi
   fi
 
   if command -v update-desktop-database >/dev/null 2>&1; then
