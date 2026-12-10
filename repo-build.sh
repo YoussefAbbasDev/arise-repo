@@ -68,9 +68,40 @@ for f in x86_64/*.pkg.tar.zst; do
 done
 unset KEEP NAMES
 
-( cd x86_64 && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst >/dev/null )
+echo "== signing =="
+# SIGN_KEY points at an armored private key file (CI secret). Without it the
+# repository is still buildable, just unsigned.
+SIGN_KEY="${SIGN_KEY:-}"
+KEYID=""
+if [ -n "$SIGN_KEY" ] && [ -f "$SIGN_KEY" ]; then
+    export GNUPGHOME="${GNUPGHOME_CI:-$HOME/.gnupg-arise}"
+    mkdir -p "$GNUPGHOME"
+    chmod 700 "$GNUPGHOME"
+    gpg --batch --import "$SIGN_KEY" >/dev/null 2>&1
+    KEYID=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
+    [ -n "$KEYID" ] || { echo "!! key import failed" >&2; exit 1; }
+    echo "   key $KEYID"
+    for f in x86_64/*.pkg.tar.zst; do
+        if [ ! -f "$f.sig" ] || [ "$f" -nt "$f.sig" ]; then
+            gpg --batch --yes --detach-sign --armor -u "$KEYID" "$f"
+            echo "   signed ${f##*/}"
+        fi
+    done
+    gpg --batch --yes --armor --export "$KEYID" > x86_64/arise-repo.gpg
+    ( cd x86_64 && repo-add -q -s -k "$KEYID" arise-repo.db.tar.zst ./*.pkg.tar.zst >/dev/null )
+else
+    echo "   (SIGN_KEY not set, database left unsigned)"
+    ( cd x86_64 && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst >/dev/null )
+fi
+
 cp --remove-destination x86_64/arise-repo.db.tar.zst x86_64/arise-repo.db
 cp --remove-destination x86_64/arise-repo.files.tar.zst x86_64/arise-repo.files
+if [ -f x86_64/arise-repo.db.tar.zst.sig ]; then
+    cp --remove-destination x86_64/arise-repo.db.tar.zst.sig x86_64/arise-repo.db.sig
+fi
+if [ -f x86_64/arise-repo.files.tar.zst.sig ]; then
+    cp --remove-destination x86_64/arise-repo.files.tar.zst.sig x86_64/arise-repo.files.sig
+fi
 
 if [ -d /opt ] && [ -w /opt ]; then
     ln -sfn "$REPO/x86_64" /opt/arise-repo 2>/dev/null || true
@@ -78,7 +109,7 @@ fi
 if [ -d "$PROFILE/airootfs" ]; then
     rm -rf "$PROFILE/airootfs/opt/arise-repo"
     mkdir -p "$PROFILE/airootfs/opt/arise-repo"
-    cp x86_64/*.pkg.tar.zst x86_64/arise-repo.db* x86_64/arise-repo.files* "$PROFILE/airootfs/opt/arise-repo/" 2>/dev/null || true
+    cp x86_64/*.pkg.tar.zst x86_64/*.sig x86_64/arise-repo.db* x86_64/arise-repo.files* "$PROFILE/airootfs/opt/arise-repo/" 2>/dev/null || true
 fi
 
 echo "== repo contents =="

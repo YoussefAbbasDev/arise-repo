@@ -1,0 +1,26 @@
+#!/bin/bash
+# ARise Linux · trust the ARise package repository signing key.
+#
+# The key is shipped in /usr/share/arise/arise-repo.gpg and is locally signed
+# so pacman accepts packages/databases coming from the ARise repository.
+set -u
+
+KEY=/usr/share/arise/arise-repo.gpg
+[ -f "$KEY" ] || { echo "key file missing: $KEY" >&2; exit 1; }
+command -v pacman-key >/dev/null 2>&1 || { echo "pacman-key not found" >&2; exit 1; }
+
+FPR=$(gpg --with-colons --show-keys "$KEY" 2>/dev/null | awk -F: '/^fpr/ {print $10; exit}')
+[ -n "$FPR" ] || { echo "could not read the ARise key" >&2; exit 1; }
+
+if ! [ -d /etc/pacman.d/gnupg ]; then
+    pacman-key --init >/dev/null 2>&1 || true
+fi
+pacman-key --add "$KEY" >/dev/null 2>&1 || true
+pacman-key --lsign-key "$FPR" >/dev/null 2>&1 || true
+
+if pacman-key --list-keys "$FPR" >/dev/null 2>&1; then
+    echo "ARise repository key trusted: $FPR"
+else
+    echo "failed to trust key $FPR" >&2
+    exit 1
+fi

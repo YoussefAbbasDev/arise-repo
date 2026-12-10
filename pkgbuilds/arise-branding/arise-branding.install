@@ -12,6 +12,11 @@ post_install() {
     fc-cache -f >/dev/null 2>&1 || true
   fi
 
+  # Trust the ARise repository key (skipped in chroots without a keyring).
+  if [ -x /usr/bin/arise-keyring ] && [ -d /etc/pacman.d/gnupg ]; then
+    /usr/bin/arise-keyring >/dev/null 2>&1 || true
+  fi
+
   if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database -q /usr/share/applications >/dev/null 2>&1 || true
   fi

@@ -27,12 +27,25 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      - name: import signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          if [ -n "${GPG_PRIVATE_KEY:-}" ]; then
+            printf '%s\n' "$GPG_PRIVATE_KEY" > /tmp/arise-sign.asc
+            chmod 644 /tmp/arise-sign.asc
+            echo "signing key present"
+          else
+            echo "::warning::GPG_PRIVATE_KEY is not set, publishing an UNSIGNED repository"
+            rm -f /tmp/arise-sign.asc
+          fi
+
       - name: build repository
         run: |
           useradd -m builder
           chown -R builder .
           chmod +x repo-build.sh
-          su builder -c 'bash repo-build.sh'
+          su builder -c 'SIGN_KEY=/tmp/arise-sign.asc GNUPGHOME_CI=/tmp/gnupg-builder bash repo-build.sh'
 
       - name: commit updated repo
         run: |

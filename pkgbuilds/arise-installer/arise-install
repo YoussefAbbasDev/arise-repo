@@ -274,11 +274,17 @@ if ! grep -qE '^HOOKS=.*\bplymouth\b' /etc/mkinitcpio.conf; then
 fi
 
 # --- ARise package repository ---
+# Trust the repo key first; only switch to a strict SigLevel when it worked,
+# otherwise pacman would refuse to install anything.
+REPO_SIGLEVEL="Optional TrustAll"
+if command -v arise-keyring >/dev/null 2>&1 && arise-keyring >/dev/null 2>&1; then
+    REPO_SIGLEVEL="Required DatabaseOptional"
+fi
 if ! grep -q '^\[arise-repo\]' /etc/pacman.conf; then
-    cat >> /etc/pacman.conf <<'REPO'
+    cat >> /etc/pacman.conf <<REPO
 
 [arise-repo]
-SigLevel = Optional TrustAll
+SigLevel = \$REPO_SIGLEVEL
 Server = https://youssefabbasdev.github.io/arise-repo/x86_64
 REPO
 fi

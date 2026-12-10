@@ -30,6 +30,22 @@ jobs:
           pacman -Scc --noconfirm
           df -h /
 
+      - name: import signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          if [ -n "${GPG_PRIVATE_KEY:-}" ]; then
+            export GNUPGHOME=/root/gnupg-iso
+            mkdir -p "$GNUPGHOME"
+            chmod 700 "$GNUPGHOME"
+            printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+            gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}' | tee /root/keyid
+            echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+            echo "SIGN_KEYID=$(cat /root/keyid)" >> "$GITHUB_ENV"
+          else
+            echo "::warning::GPG_PRIVATE_KEY is not set, the ISO will be published UNSIGNED"
+          fi
+
       - name: Build extra packages (Brave)
         run: |
           set -euo pipefail
@@ -48,8 +64,23 @@ jobs:
           mkdir -p /opt/arise-repo /build/airootfs/opt/arise-repo
           cp x86_64/*.pkg.tar.zst /opt/arise-repo/
           cp x86_64/*.pkg.tar.zst /build/airootfs/opt/arise-repo/
-          ( cd /opt/arise-repo && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst )
-          ( cd /build/airootfs/opt/arise-repo && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst )
+
+          # The live ISO ships its own copy of the repo (Brave is only here).
+          # Sign the local packages and database when the key is available.
+          if [ -n "${SIGN_KEYID:-}" ]; then
+            for f in /opt/arise-repo/*.pkg.tar.zst /build/airootfs/opt/arise-repo/*.pkg.tar.zst; do
+              [ -f "$f.sig" ] || gpg --batch --yes --detach-sign --armor -u "$SIGN_KEYID" "$f"
+            done
+            ( cd /opt/arise-repo && repo-add -q -s -k "$SIGN_KEYID" arise-repo.db.tar.zst ./*.pkg.tar.zst )
+            ( cd /build/airootfs/opt/arise-repo && repo-add -q -s -k "$SIGN_KEYID" arise-repo.db.tar.zst ./*.pkg.tar.zst )
+            ( cd /opt/arise-repo && cp arise-repo.db.tar.zst arise-repo.db && cp arise-repo.db.tar.zst.sig arise-repo.db.sig )
+            ( cd /build/airootfs/opt/arise-repo && cp arise-repo.db.tar.zst arise-repo.db && cp arise-repo.db.tar.zst.sig arise-repo.db.sig )
+            gpg --batch --yes --armor --export "$SIGN_KEYID" > /opt/arise-repo/arise-repo.gpg
+            cp /opt/arise-repo/arise-repo.gpg /build/airootfs/opt/arise-repo/arise-repo.gpg
+          else
+            ( cd /opt/arise-repo && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst && cp arise-repo.db.tar.zst arise-repo.db )
+            ( cd /build/airootfs/opt/arise-repo && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst && cp arise-repo.db.tar.zst arise-repo.db )
+          fi
 
           VERSION=$(sed -n 's/^iso_version="\(.*\)"/\1/p' /build/profiledef.sh)
           test -n "$VERSION"
@@ -73,6 +104,11 @@ jobs:
           ( cd /tmp/rel && sha256sum "$NAME" > SHA256SUMS )
           split -b 1500M -d -a 2 "$ISO" /tmp/rel/arise-iso-part
           ( cd /tmp/rel && sha256sum arise-iso-part* >> SHA256SUMS )
+
+          if [ -n "${SIGN_KEYID:-}" ]; then
+            gpg --batch --yes --detach-sign --armor -u "$SIGN_KEYID" /tmp/rel/SHA256SUMS
+            echo "SHA256SUMS signed with $SIGN_KEYID"
+          fi
 
           cat > /tmp/rel/assemble.sh <<'SHEOF'
           #!/usr/bin/env bash
@@ -133,6 +169,12 @@ jobs:
             echo "- AR/EN keyboard indicator in waybar (click to toggle)"
             echo "- Plymouth boot splash with travelling-dot wave (quiet splash, zstd initramfs)"
             echo "- adw-gtk3-dark + Papirus-Dark desktop theme"
+            echo "- Signed repository: packages and databases are GPG-signed"
+            echo ""
+            echo "Verify the download:"
+            echo "  gpg --recv-keys 09AA2863BA1F65C8DEE1DC6F2D6372D7FD01CD64  # or import arise-repo.gpg"
+            echo "  gpg --verify SHA256SUMS.sig SHA256SUMS"
+            echo "  sha256sum -c SHA256SUMS"
             echo ""
             echo "Live credentials: arise / arise (sudo NOPASSWD)"
             echo "Install: sudo arise-install"

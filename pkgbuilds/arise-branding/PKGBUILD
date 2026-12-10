@@ -1,6 +1,6 @@
 pkgname=arise-branding
 pkgver=1.2
-pkgrel=3
+pkgrel=4
 pkgdesc="ARise Linux identity: logo, wallpapers, fonts, GTK/Plymouth theming, skel"
 arch=('any')
 url="https://arise-linux.vercel.app/"
@@ -14,6 +14,7 @@ source=(
   'theme.txt' 'background.png'
   'colors.sh' 'arise-apply-branding' 'motd'
   'arise-power' 'arise-mode' 'arise-secureboot' 'arise-power.desktop'
+  'arise-keyring' 'arise-repo.gpg'
   'zram-generator.conf' 'journald-arise.conf' '99-arise-sysctl.conf'
   'brave-policy.json'
   'skel.tar.gz'
@@ -41,6 +42,7 @@ sha256sums=(
   'SKIP' 'SKIP' 'SKIP' 'SKIP'
   'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
   'SKIP' 'SKIP' 'SKIP' 'SKIP'
+  'SKIP' 'SKIP'
 )
 
 package() {
@@ -55,6 +57,8 @@ package() {
   install -Dm755 "$srcdir/arise-power"          "$pkgdir/usr/bin/arise-power"
   install -Dm755 "$srcdir/arise-mode"           "$pkgdir/usr/bin/arise-mode"
   install -Dm755 "$srcdir/arise-secureboot"     "$pkgdir/usr/bin/arise-secureboot"
+  install -Dm755 "$srcdir/arise-keyring"        "$pkgdir/usr/bin/arise-keyring"
+  install -Dm644 "$srcdir/arise-repo.gpg"       "$pkgdir/usr/share/arise/arise-repo.gpg"
   install -Dm644 "$srcdir/arise-power.desktop"  "$pkgdir/usr/share/applications/arise-power.desktop"
 
   # ---- lightweight / system tuning -------------------------------------

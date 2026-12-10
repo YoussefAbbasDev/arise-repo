@@ -1,6 +1,6 @@
 pkgname=arise-installer
 pkgver=1.2
-pkgrel=1
+pkgrel=2
 pkgdesc="ARise Linux guided installer (dialog TUI)"
 arch=('any')
 options=(!debug)
