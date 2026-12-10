@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=Visual Studio Code
+GenericName=Text Editor
+Comment=Code editing, debugging and Git, redefined
+Exec=/usr/bin/code %F
+Icon=vscode
+Terminal=false
+StartupNotify=false
+StartupWMClass=Code
+Categories=TextEditor;Development;IDE;
+MimeType=application/x-code-workspace;text/plain;
+Keywords=vscode;code;editor;ide;
+Actions=new-empty-window;
+
+[Desktop Action new-empty-window]
+Name=New Empty Window
+Exec=/usr/bin/code --new-window %F
+Icon=vscode

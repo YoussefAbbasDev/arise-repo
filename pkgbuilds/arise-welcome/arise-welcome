@@ -1,0 +1,411 @@
+#!/usr/bin/env python3
+# ARise Linux welcome app.
+#
+# Shown once after the first login. It is a normal, removable package:
+#   sudo pacman -Rns arise-welcome
+# Run `arise-welcome --force` to open it again after the first run.
+
+import os
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
+
+MARKER = os.path.expanduser("~/.config/arise/welcome-done")
+
+# Optional packages Full installs on top of the Lite set. Removing one of
+# these is the fastest way to make an installation lighter.
+OPTIONAL_PACKAGES = [
+    ("libreoffice-fresh", "Office suite: Writer, Calc, Impress"),
+    ("audacious", "Music player"),
+    ("audacious-plugins", "Extra audio formats for Audacious"),
+    ("timeshift", "System snapshots and rollback"),
+    ("cups", "Printing support"),
+    ("cups-pdf", "Print to PDF"),
+    ("fwupd", "Firmware updates"),
+    ("sddm-astronaut-theme", "Animated login screen"),
+    ("btop", "Resource monitor for the terminal"),
+    ("yazi", "Terminal file manager"),
+    ("zoxide", "Smarter cd command"),
+    ("visual-studio-code-bin", "Visual Studio Code"),
+    ("nodejs", "Node.js runtime"),
+    ("npm", "Node package manager"),
+    ("python", "Python interpreter"),
+]
+
+SHORTCUTS = [
+    ("SUPER + Return", "Open a terminal"),
+    ("SUPER + R", "Application launcher"),
+    ("SUPER + Q", "Close the focused window"),
+    ("SUPER + C", "Close the focused window (same)"),
+    ("SUPER + E", "File manager"),
+    ("SUPER + L", "Lock the screen"),
+    ("SUPER + Escape", "Power menu: lock, logout, reboot, shut down"),
+    ("SUPER + V", "Float / tile the window"),
+    ("SUPER + 1 ... 0", "Switch workspace"),
+    ("SUPER + Shift + 1 ... 0", "Move window to workspace"),
+    ("SUPER + Shift + V", "Clipboard history"),
+    ("Print", "Screenshot a region"),
+    ("SUPER + Print", "Screenshot the screen"),
+    ("Alt + Shift", "Arabic / English keyboard"),
+]
+
+CSS = b"""
+.hero-title { font-size: 26px; font-weight: 800; }
+.hero-sub   { font-size: 14px; }
+.dim        { opacity: 0.72; }
+.card       { background-color: alpha(currentColor, 0.045); border-radius: 12px; padding: 16px; }
+.keycap     { font-family: monospace; font-weight: 700; background-color: alpha(currentColor, 0.10);
+              border-radius: 6px; padding: 2px 8px; }
+.cmd        { font-family: monospace; background-color: alpha(currentColor, 0.10);
+              border-radius: 8px; padding: 10px; }
+.big        { font-size: 15px; }
+"""
+
+
+def human_to_mib(text):
+    """Convert pacman's '12.34 MiB' into MiB as a float."""
+    try:
+        number, unit = text.split()[:2]
+        number = float(number)
+    except ValueError:
+        return 0.0
+    factors = {
+        "B": 1.0 / 1048576,
+        "Bytes": 1.0 / 1048576,
+        "KiB": 1.0 / 1024,
+        "MiB": 1.0,
+        "GiB": 1024.0,
+        "TiB": 1048576.0,
+    }
+    return number * factors.get(unit, 1.0)
+
+
+def installed_sizes(names):
+    """Map package name -> installed size string, for packages that exist."""
+    result = {}
+    if not names:
+        return result
+    try:
+        proc = subprocess.run(
+            ["pacman", "-Qi", *names],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return result
+
+    current = None
+    for line in proc.stdout.splitlines():
+        if line.startswith("Name "):
+            current = line.split(":", 1)[1].strip()
+        elif line.startswith("Installed Size") and current:
+            result[current] = line.split(":", 1)[1].strip()
+            current = None
+    return result
+
+
+class Welcome(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Welcome to ARise Linux")
+        self.set_default_size(860, 640)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_icon_name("arise")
+        self.set_border_width(0)
+
+        self.checks = {}
+        self.total_label = None
+        self.sizes = installed_sizes([name for name, _ in OPTIONAL_PACKAGES])
+
+        header = Gtk.HeaderBar()
+        header.set_show_close_button(True)
+        header.props.title = "ARise Linux"
+        header.props.subtitle = "Welcome"
+        self.set_titlebar(header)
+
+        notebook = Gtk.Notebook()
+        notebook.set_scrollable(True)
+        notebook.append_page(self.page_start(), Gtk.Label(label="Start here"))
+        notebook.append_page(self.page_shortcuts(), Gtk.Label(label="Shortcuts"))
+        notebook.append_page(self.page_space(), Gtk.Label(label="Free up space"))
+        notebook.append_page(self.page_remove(), Gtk.Label(label="Remove this app"))
+        self.add(notebook)
+
+        self.connect("destroy", self.on_destroy)
+
+    # ---- helpers -------------------------------------------------------
+    @staticmethod
+    def scrolled(child, margin=22):
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.add(child)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        outer.set_border_width(margin)
+        outer.pack_start(scroll, True, True, 0)
+        return outer
+
+    @staticmethod
+    def heading(text, sub=None):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        title = Gtk.Label(label=text, xalign=0)
+        title.get_style_context().add_class("hero-title")
+        box.pack_start(title, False, False, 0)
+        if sub:
+            label = Gtk.Label(label=sub, xalign=0)
+            label.set_line_wrap(True)
+            label.get_style_context().add_class("hero-sub")
+            label.get_style_context().add_class("dim")
+            box.pack_start(label, False, False, 0)
+        return box
+
+    @staticmethod
+    def bullet(text):
+        label = Gtk.Label(xalign=0)
+        label.set_markup("•  " + GLib.markup_escape_text(text))
+        label.set_line_wrap(True)
+        label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        return label
+
+    def copy(self, text, button, label="Copy"):
+        clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        clipboard.set_text(text, -1)
+        clipboard.store()
+        button.set_label("Copied")
+        GLib.timeout_add(1400, lambda: (button.set_label(label), False)[1])
+
+    def command_row(self, command):
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        label = Gtk.Label(label=command, xalign=0)
+        label.set_selectable(True)
+        label.set_line_wrap(True)
+        label.get_style_context().add_class("cmd")
+        box.pack_start(label, True, True, 0)
+        button = Gtk.Button(label="Copy")
+        button.set_valign(Gtk.Align.CENTER)
+        button.connect("clicked", lambda b: self.copy(command, b))
+        box.pack_start(button, False, False, 0)
+        return box
+
+    # ---- pages ---------------------------------------------------------
+    def page_start(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+
+        hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        logo = Gtk.Image.new_from_icon_name("arise", Gtk.IconSize.DIALOG)
+        logo.set_pixel_size(72)
+        hero.pack_start(logo, False, False, 0)
+        hero.pack_start(self.heading("ARise Linux", "Arch, rebuilt for everyday use."), False, False, 0)
+        box.pack_start(hero, False, False, 0)
+
+        text = Gtk.Label(xalign=0)
+        text.set_line_wrap(True)
+        text.set_markup(
+            "This window appears once, after your first login, then stays out of the way.\n"
+            "Everything here is plain <b>pacman</b> — nothing is locked in and nothing "
+            "phones home.\n\n"
+            "<b>What you already have</b>"
+        )
+        box.pack_start(text, False, False, 0)
+
+        facts = [
+            "Hyprland with a glass Waybar: workspaces, media, network, battery, Arabic/English layout.",
+            "Brave as the default browser, with ads and trackers blocked out of the box.",
+            "zathura for PDFs, mpv for video, imv for images, Thunar for files, file-roller for archives.",
+            "yay for the AUR, ufw enabled, zram swap, and signed package repositories.",
+            "Cairo and Noto Sans Arabic so Arabic renders properly, right to left.",
+        ]
+        for line in facts:
+            box.pack_start(self.bullet(line), False, False, 0)
+
+        note = Gtk.Label(xalign=0)
+        note.set_line_wrap(True)
+        note.get_style_context().add_class("dim")
+        note.set_markup(
+            "\nTip: the <b>Shortcuts</b> tab lists every key binding, and "
+            "<b>Free up space</b> turns this Full install into something closer to Lite."
+        )
+        box.pack_start(note, False, False, 0)
+
+        return self.scrolled(box)
+
+    def page_shortcuts(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        box.pack_start(
+            self.heading("Keyboard first", "SUPER is the Windows key. Alt + Shift switches Arabic and English."),
+            False,
+            False,
+            0,
+        )
+
+        grid = Gtk.Grid(column_spacing=24, row_spacing=10)
+        for row, (keys, action) in enumerate(SHORTCUTS):
+            cap = Gtk.Label(xalign=0)
+            cap.set_markup("<span font_family='monospace' weight='bold'>%s</span>"
+                           % GLib.markup_escape_text(keys))
+            grid.attach(cap, 0, row, 1, 1)
+            desc = Gtk.Label(label=action, xalign=0)
+            desc.set_line_wrap(True)
+            grid.attach(desc, 1, row, 1, 1)
+
+        box.pack_start(grid, False, False, 0)
+        return self.scrolled(box)
+
+    def page_space(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.pack_start(
+            self.heading(
+                "Make it lighter",
+                "Tick what you never use. The command removes the app and the "
+                "dependencies nothing else needs.",
+            ),
+            False,
+            False,
+            0,
+        )
+
+        if not self.sizes:
+            box.pack_start(self.bullet("No optional apps are installed — you are already on the light side."), False, False, 0)
+        else:
+            frame = Gtk.Frame()
+            inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            inner.set_border_width(14)
+            for name, description in OPTIONAL_PACKAGES:
+                if name not in self.sizes:
+                    continue
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+                check = Gtk.CheckButton()
+                check.connect("toggled", lambda *_: self.update_total())
+                self.checks[name] = check
+                row.pack_start(check, False, False, 0)
+                label = Gtk.Label(xalign=0)
+                label.set_markup(
+                    "<b>%s</b>  <span alpha='60%%'>%s</span>"
+                    % (GLib.markup_escape_text(name), GLib.markup_escape_text(description))
+                )
+                label.set_line_wrap(True)
+                row.pack_start(label, True, True, 0)
+                size = Gtk.Label(label=self.sizes[name], xalign=1)
+                size.get_style_context().add_class("dim")
+                row.pack_start(size, False, False, 0)
+                inner.pack_start(row, False, False, 0)
+            frame.add(inner)
+            box.pack_start(frame, False, False, 0)
+
+            actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            self.total_label = Gtk.Label(xalign=0)
+            self.total_label.get_style_context().add_class("big")
+            actions.pack_start(self.total_label, False, False, 0)
+            button = Gtk.Button(label="Copy uninstall command")
+            button.connect("clicked", lambda b: self.copy(self.uninstall_command(), b, "Copy uninstall command"))
+            actions.pack_end(button, False, False, 0)
+            box.pack_start(actions, False, False, 0)
+
+            self.cmd_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            box.pack_start(self.cmd_box, False, False, 0)
+            self.update_total()
+
+        tips = Gtk.Label(xalign=0)
+        tips.set_line_wrap(True)
+        tips.set_markup(
+            "<b>Other easy wins</b>\n"
+            "• <tt>sudo paccache -rk1</tt> — keep only the latest package in the cache.\n"
+            "• <tt>sudo journalctl --vacuum-size=100M</tt> — trim the system log.\n"
+            "• <tt>yay -Sc</tt> — clear old AUR build files.\n"
+            "• <tt>sudo arise-mode lite</tt> — drop blur, shadows and animations."
+        )
+        box.pack_start(tips, False, False, 0)
+        return self.scrolled(box)
+
+    def page_remove(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        box.pack_start(
+            self.heading(
+                "This window is removable",
+                "It is a separate package named arise-welcome, not part of the desktop.",
+            ),
+            False,
+            False,
+            0,
+        )
+
+        text = Gtk.Label(xalign=0)
+        text.set_line_wrap(True)
+        text.set_markup(
+            "Removing it frees a couple of megabytes and changes nothing else on the system.\n"
+            "There is no uninstall script and no autostart entry left behind."
+        )
+        box.pack_start(text, False, False, 0)
+        box.pack_start(self.command_row("sudo pacman -Rns arise-welcome"), False, False, 0)
+
+        again = Gtk.Label(xalign=0)
+        again.set_line_wrap(True)
+        again.get_style_context().add_class("dim")
+        again.set_markup(
+            "Want to read this again later without the package?\n"
+            "Run <tt>arise-welcome --force</tt> while it is still installed, or reinstall it with "
+            "<tt>sudo pacman -S arise-welcome</tt>."
+        )
+        box.pack_start(again, False, False, 0)
+
+        return self.scrolled(box)
+
+    # ---- state ---------------------------------------------------------
+    def update_total(self):
+        selected = [self.sizes[name] for name, check in self.checks.items() if check.get_active()]
+        total = sum(human_to_mib(size) for size in selected)
+        if total >= 1024:
+            text = "Selected: %.2f GiB" % (total / 1024)
+        else:
+            text = "Selected: %.0f MiB" % total
+        if self.total_label is not None:
+            self.total_label.set_text(text)
+
+        for child in self.cmd_box.get_children():
+            self.cmd_box.remove(child)
+
+        if selected:
+            self.cmd_box.add(self.command_row(self.uninstall_command()))
+            self.cmd_box.show_all()
+
+    def uninstall_command(self):
+        names = [name for name, check in self.checks.items() if check.get_active()]
+        if not names:
+            return "sudo pacman -Rns arise-welcome"
+        return "sudo pacman -Rns " + " ".join(sorted(names))
+
+    def on_destroy(self, *_args):
+        try:
+            os.makedirs(os.path.dirname(MARKER), exist_ok=True)
+            with open(MARKER, "w", encoding="utf-8") as handle:
+                handle.write("first run done\n")
+        except OSError:
+            pass
+        Gtk.main_quit()
+
+
+def main():
+    force = "--force" in sys.argv[1:] or "-f" in sys.argv[1:]
+    if not force and os.path.exists(MARKER):
+        return 0
+
+    provider = Gtk.CssProvider()
+    provider.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_screen(
+        Gdk.Screen.get_default(),
+        provider,
+        Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+    )
+
+    window = Welcome()
+    window.show_all()
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

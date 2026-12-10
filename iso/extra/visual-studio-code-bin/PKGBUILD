@@ -1,0 +1,46 @@
+# Maintainer: ARise Linux <repo@arise-linux.local>
+# Microsoft's official Visual Studio Code build (Marketplace enabled).
+# Built only inside the ISO workflow (see .github/workflows/iso.yml).
+pkgname=visual-studio-code-bin
+pkgver=${VSCODE_VERSION:-1.0.0}
+pkgrel=1
+pkgdesc='Visual Studio Code, Microsoft binary release'
+arch=('x86_64')
+url='https://code.visualstudio.com/'
+license=('custom:Microsoft')
+depends=('libsecret' 'libnotify' 'gtk3' 'nss' 'libxss' 'libxtst' 'alsa-lib' 'ttf-font')
+optdepends=('xdg-utils: open links in the default browser')
+provides=('code' 'vscode')
+conflicts=('code' 'code-git' 'visual-studio-code' 'vscode-bin')
+options=(!strip !debug)
+
+source=("vscode-linux-x64.tar.gz::https://update.code.visualstudio.com/${VSCODE_VERSION:-latest}/linux-x64/stable")
+sha256sums=('SKIP')
+
+package() {
+    install -dm755 "$pkgdir/opt/visual-studio-code-bin"
+    cp -a "$srcdir/VSCode-linux-x64/." "$pkgdir/opt/visual-studio-code-bin/"
+
+    # Electron sandbox needs the setuid helper on systems without userns.
+    chmod 4755 "$pkgdir/opt/visual-studio-code-bin/chrome-sandbox"
+
+    install -dm755 "$pkgdir/usr/bin"
+    if [ -x "$pkgdir/opt/visual-studio-code-bin/bin/code" ]; then
+        ln -s /opt/visual-studio-code-bin/bin/code "$pkgdir/usr/bin/code"
+    else
+        ln -s /opt/visual-studio-code-bin/code "$pkgdir/usr/bin/code"
+    fi
+
+    install -Dm644 "$srcdir/code.desktop" "$pkgdir/usr/share/applications/code.desktop"
+
+    for size in 16 32 48 64 128 256 512; do
+        icon="$pkgdir/opt/visual-studio-code-bin/resources/app/resources/linux/code.png"
+        [ -f "$icon" ] || break
+        install -Dm644 "$icon" "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/vscode.png"
+        break
+    done
+    if [ -f "$pkgdir/opt/visual-studio-code-bin/resources/app/resources/linux/code.png" ]; then
+        install -Dm644 "$pkgdir/opt/visual-studio-code-bin/resources/app/resources/linux/code.png" \
+            "$pkgdir/usr/share/pixmaps/vscode.png"
+    fi
+}

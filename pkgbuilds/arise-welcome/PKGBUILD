@@ -1,0 +1,17 @@
+pkgname=arise-welcome
+pkgver=1.0
+pkgrel=2
+pkgdesc="ARise Linux first-run welcome app: shortcuts, space saving, self-removal"
+arch=('any')
+url="https://arise-linux.vercel.app/"
+license=('GPL')
+depends=('gtk3' 'python' 'python-gobject' 'hicolor-icon-theme')
+optdepends=('pacman-contrib: cache cleanup tip')
+options=(!debug)
+source=('arise-welcome' 'arise-welcome.desktop')
+sha256sums=('SKIP' 'SKIP')
+
+package() {
+  install -Dm755 "$srcdir/arise-welcome" "$pkgdir/usr/bin/arise-welcome"
+  install -Dm644 "$srcdir/arise-welcome.desktop" "$pkgdir/usr/share/applications/arise-welcome.desktop"
+}

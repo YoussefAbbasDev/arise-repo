@@ -5,8 +5,7 @@ alsa-utils
 amd-ucode
 arise-branding
 arise-core
-audacious
-audacious-plugins
+arise-welcome
 awww
 base
 base-devel
@@ -15,12 +14,9 @@ blueman
 bluez
 bluez-utils
 brightnessctl
-btop
 btrfs-progs
 cliphist
 cryptsetup
-cups
-cups-pdf
 curl
 dialog
 dosfstools
@@ -31,7 +27,6 @@ fastfetch
 fd
 ffmpegthumbnailer
 file-roller
-fwupd
 fzf
 git
 gnome-keyring
@@ -41,7 +36,6 @@ gtk3
 gvfs
 gvfs-mtp
 htop
-hunspell-en_us
 hypridle
 hyprland
 hyprlock
@@ -53,7 +47,6 @@ iwd
 jq
 kitty
 libnotify
-libreoffice-fresh
 libsecret
 libva-intel-driver
 libxss
@@ -92,14 +85,12 @@ rofi
 rsync
 sbctl
 sddm
-sddm-astronaut-theme
 slurp
 sof-firmware
 sudo
 thunar
 thunar-archive-plugin
 thunar-volman
-timeshift
 tmux
 ttf-dejavu
 ttf-jetbrains-mono-nerd
@@ -124,8 +115,6 @@ xdg-user-dirs
 xdg-utils
 xfsprogs
 yay-bin
-yazi
 zathura
 zathura-pdf-poppler
-zoxide
 zram-generator

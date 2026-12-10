@@ -63,8 +63,13 @@ for f in x86_64/*.pkg.tar.zst; do
     fi
     if [ "$stale" -eq 1 ]; then
         echo "   prune $b"
-        rm -f "$f"
+        rm -f "$f" "$f.sig"
     fi
+done
+# signatures whose package is gone
+for s in x86_64/*.pkg.tar.zst.sig; do
+    [ -e "$s" ] || continue
+    [ -f "${s%.sig}" ] || { echo "   prune ${s##*/}"; rm -f "$s"; }
 done
 unset KEEP NAMES
 

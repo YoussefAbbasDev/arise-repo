@@ -1,6 +1,6 @@
 pkgname=arise-branding
 pkgver=1.2
-pkgrel=5
+pkgrel=7
 pkgdesc="ARise Linux identity: logo, wallpapers, fonts, GTK/Plymouth theming, skel"
 arch=('any')
 url="https://arise-linux.vercel.app/"
@@ -80,6 +80,7 @@ package() {
   install -Dm644 "$srcdir/logo-mono.svg" "$pkgdir/usr/share/arise/branding/logo-mono.svg"
   install -Dm644 "$srcdir/logo-mark.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/arise.svg"
   install -Dm644 "$srcdir/mark-256.png"  "$pkgdir/usr/share/pixmaps/arise.png"
+  install -Dm644 "$srcdir/mark-256.png"  "$pkgdir/usr/share/icons/hicolor/256x256/apps/arise.png"
 
   # ---- wallpapers -------------------------------------------------------
   install -dm755 "$pkgdir/usr/share/arise/wallpapers" "$pkgdir/usr/share/backgrounds/arise"

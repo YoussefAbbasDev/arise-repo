@@ -57,14 +57,25 @@ Key fingerprint:
 |---|---|
 | `arise-core` | `arise-theme`, `arise-update`, `arise-sync`, `arise-info`, `sddm-switcher` + colour schemes |
 | `arise-branding` | `/etc/os-release`, GRUB/Plymouth theme, palette, fonts, wallpapers, default dotfiles (`/usr/share/arise/skel`), `arise-power`, `arise-mode`, `arise-secureboot`, `arise-keyring` |
-| `arise-installer` | guided TUI installer (`arise-install`) with LUKS2 + Lite/Full choice |
+| `arise-installer` | guided TUI installer (`arise-install`) with LUKS2 and a real Lite/Full package split |
+| `arise-welcome` | first-run GTK app: shortcuts, space-saving tips, and its own uninstall command |
 | `yay-bin` | AUR helper |
 | `python-pywal` | vendored AUR dependency |
 | `sddm-astronaut-theme` | vendored AUR login theme |
 
-`brave-bin` is **not** hosted here (its package is ~206 MB). It is built inside
-the ISO CI job, shipped in the live image's local repo, and installed on the
-target by the installer.
+`brave-bin` and `visual-studio-code-bin` are **not** hosted here (their
+packages are hundreds of megabytes). They are built inside the ISO CI job,
+shipped in the live image's local repo, and installed on the target by the
+installer: Brave in both modes, Visual Studio Code in Full only.
+
+## Install modes
+
+The installer ships three lists in `/usr/share/arise/`:
+
+- `target-minimal.txt` — the shared base (Lite is exactly this)
+- `target-full.txt` — added only for Full: LibreOffice, Audacious, CUPS,
+  Timeshift, fwupd, btop, yazi, zoxide, Node.js, npm, Python
+- `target-lite.txt` — a safety net: nothing in it may land on a Lite system
 
 ## Layout
 

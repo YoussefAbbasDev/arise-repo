@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ARise Welcome
+GenericName=First-run guide
+Comment=Shortcuts, space saving tips and how to remove this app
+Exec=arise-welcome --force
+Icon=arise
+Terminal=false
+Categories=System;Documentation;
+Keywords=arise;welcome;help;shortcuts;
+StartupNotify=true

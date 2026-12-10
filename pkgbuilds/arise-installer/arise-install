@@ -86,9 +86,9 @@ GPU=$( $DIA --backtitle "$BACKTITLE" --title "Graphics" --menu "GPU driver:" 16 
 
 # ---------- 4. install mode ----------
 MODE=$( $DIA --backtitle "$BACKTITLE" --title "Installation type" --menu \
-"Choose how ARise should look and perform.\n\nYou can switch later with: sudo arise-mode lite|full" 18 76 4 \
-    1 "Full    - blur, shadows, animations (recommended)" \
-    2 "Lite    - no effects, low RAM/CPU, old hardware" 3>&1 1>&2 2>&3 ) || exit 0
+"Choose how ARise should look and perform.\n\nFull: effects + office, music, printing, snapshots,\nfirmware updates and developer tools.\nLite: essential apps only, no effects, least RAM/disk.\n\nLook can be switched later with: sudo arise-mode lite|full" 20 78 4 \
+    1 "Full    - all apps + developer tools (recommended)" \
+    2 "Lite    - minimal apps, no effects, for old hardware" 3>&1 1>&2 2>&3 ) || exit 0
 [[ "$MODE" == "2" ]] && LITE=1 || LITE=0
 
 # ---------- 5. encryption ----------
@@ -111,7 +111,7 @@ $DIA --backtitle "$BACKTITLE" --title "Summary" --yesno "
   Timezone    : $TZ
   Language    : $LANG_CODE
   Graphics    : $GPU
-  Mode        : $([[ $LITE -eq 1 ]] && echo Lite || echo Full)
+  Mode        : $([[ $LITE -eq 1 ]] && echo "Lite (minimal apps, no effects)" || echo "Full (all apps + dev tools)")
   Encryption  : $([[ $LUKS -eq 1 ]] && echo "LUKS2" || echo "none")
 
   Proceed with installation?" 20 74 || { clear; exit 0; }
@@ -173,39 +173,63 @@ else
 fi
 
 # ---------- 7. pacstrap ----------
-TARGET_PKGS="/usr/share/arise/target-packages.txt"
-[[ -f $TARGET_PKGS ]] || die "missing $TARGET_PKGS"
+TARGET_DIR="/usr/share/arise"
+for list in target-minimal.txt target-full.txt target-lite.txt; do
+    [[ -f "$TARGET_DIR/$list" ]] || die "missing $TARGET_DIR/$list"
+done
 
 echo "== Installing base system (this takes a while) =="
 pacstrap -K /mnt base linux linux-firmware mkinitcpio grub efibootmgr dosfstools mtools \
     networkmanager sudo nano vim dialog || die "pacstrap base failed"
 
-echo "== Installing ARise desktop =="
-# Lite install skips the heavyweight office suite; everything else is shared.
-LITE_EXCLUDE=" libreoffice-fresh "
+# Lite = target-minimal.txt only.
+# Full = target-minimal.txt + target-full.txt.
+# target-lite.txt is a safety net: nothing listed there may land on Lite.
+echo "== Installing ARise desktop ($([[ $LITE -eq 1 ]] && echo Lite || echo Full)) =="
+declare -A SKIP_PKG=()
+if [[ $LITE -eq 1 ]]; then
+    while IFS= read -r pkg; do
+        [[ -z "$pkg" || "$pkg" == \#* ]] && continue
+        SKIP_PKG["$pkg"]=1
+    done < "$TARGET_DIR/target-lite.txt"
+fi
+
 INSTALL_PKGS=()
-while IFS= read -r pkg; do
-    [[ -z "$pkg" || "$pkg" == \#* ]] && continue
-    [[ $LITE -eq 1 && "$LITE_EXCLUDE" == *" $pkg "* ]] && continue
-    INSTALL_PKGS+=("$pkg")
-done < "$TARGET_PKGS"
+add_list() {
+    local pkg
+    while IFS= read -r pkg; do
+        [[ -z "$pkg" || "$pkg" == \#* ]] && continue
+        [[ -n "${SKIP_PKG[$pkg]:-}" ]] && continue
+        INSTALL_PKGS+=("$pkg")
+    done < "$1"
+}
+add_list "$TARGET_DIR/target-minimal.txt"
+[[ $LITE -eq 0 ]] && add_list "$TARGET_DIR/target-full.txt"
+[[ ${#INSTALL_PKGS[@]} -gt 0 ]] || die "package list is empty"
+echo "   ${#INSTALL_PKGS[@]} packages selected"
 pacstrap -K /mnt "${INSTALL_PKGS[@]}" || die "pacstrap desktop failed"
 
-# Brave ships on the ISO (its package is too large for the git-hosted repo).
-BRAVE_PKG=$(ls /opt/arise-repo/brave-bin-*.pkg.tar.zst 2>/dev/null | head -n1 || true)
-if [[ -n "$BRAVE_PKG" ]]; then
-    echo "== Installing Brave =="
-    mkdir -p /mnt/var/cache/pacman/pkg
-    cp "$BRAVE_PKG" /mnt/var/cache/pacman/pkg/
-    if [ -f "$BRAVE_PKG.sig" ]; then
-        cp "$BRAVE_PKG.sig" /mnt/var/cache/pacman/pkg/
+# Big packages ship only on the ISO: Brave for everyone, Visual Studio Code
+# for Full. The git-hosted repo stays small because of GitHub's file limit.
+install_iso_pkg() {
+    local glob=$1 label=$2 pkg base
+    pkg=$(ls /opt/arise-repo/${glob}-*.pkg.tar.zst 2>/dev/null | head -n1 || true)
+    if [[ -z "$pkg" ]]; then
+        echo "!! $label package not found on the ISO, skipping"
+        return 0
     fi
-    arch-chroot /mnt pacman -U --noconfirm "/var/cache/pacman/pkg/$(basename "$BRAVE_PKG")" \
-        || echo "!! Brave install failed, install it later with: yay -S brave-bin"
-    rm -f "/mnt/var/cache/pacman/pkg/$(basename "$BRAVE_PKG")" "/mnt/var/cache/pacman/pkg/$(basename "$BRAVE_PKG").sig"
-else
-    echo "!! brave package not found on the ISO, skipping browser"
-fi
+    base=$(basename "$pkg")
+    echo "== Installing $label =="
+    mkdir -p /mnt/var/cache/pacman/pkg
+    cp "$pkg" /mnt/var/cache/pacman/pkg/
+    [[ -f "$pkg.sig" ]] && cp "$pkg.sig" /mnt/var/cache/pacman/pkg/
+    arch-chroot /mnt pacman -U --noconfirm "/var/cache/pacman/pkg/$base" \
+        || echo "!! $label install failed"
+    rm -f "/mnt/var/cache/pacman/pkg/$base" "/mnt/var/cache/pacman/pkg/$base.sig"
+}
+
+install_iso_pkg brave-bin Brave
+[[ $LITE -eq 0 ]] && install_iso_pkg visual-studio-code-bin "Visual Studio Code"
 
 genfstab -U /mnt >> /mnt/etc/fstab || die "genfstab failed"
 
@@ -241,8 +265,27 @@ echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
 chmod 440 /etc/sudoers.d/10-wheel
 sudo -u $USERNAME -H xdg-user-dirs-update 2>/dev/null || true
 
+# developer tooling (Full only): npm and pip install into ~/.local, no sudo
+if [ $LITE -eq 0 ]; then
+    install -d -o $USERNAME -g $USERNAME /home/$USERNAME/.local/bin
+    cat > /etc/profile.d/arise-dev.sh <<'DEV'
+# user-level tool installs (npm -g, pip --user, cargo, ...) live in ~/.local/bin
+case ":\$PATH:" in
+    *":\$HOME/.local/bin:"*) ;;
+    *) PATH="\$HOME/.local/bin:\$PATH"; export PATH ;;
+esac
+DEV
+    sudo -u $USERNAME -H npm config set prefix /home/$USERNAME/.local 2>/dev/null || true
+    sudo -u $USERNAME -H npm config set fund false 2>/dev/null || true
+    sudo -u $USERNAME -H npm config set update-notifier false 2>/dev/null || true
+fi
+
 systemctl enable NetworkManager sddm fstrim.timer bluetooth power-profiles-daemon ufw
-systemctl enable systemd-timesyncd paccache.timer fwupd-refresh.timer 2>/dev/null || true
+systemctl enable systemd-timesyncd paccache.timer 2>/dev/null || true
+if [ $LITE -eq 0 ]; then
+    systemctl enable cups.socket 2>/dev/null || true
+    systemctl enable fwupd-refresh.timer 2>/dev/null || true
+fi
 
 # firewall: deny inbound, allow outbound
 if [ -f /etc/ufw/ufw.conf ]; then
@@ -251,13 +294,15 @@ if [ -f /etc/ufw/ufw.conf ]; then
     sed -i 's/^DEFAULT_INPUT_POLICY=.*/DEFAULT_INPUT_POLICY="DROP"/' /etc/default/ufw
 fi
 
-# SDDM theme
-install -d /etc/sddm.conf.d
-cat > /etc/sddm.conf.d/theme.conf <<'SDDM'
+# SDDM theme (Full only; Lite keeps the plain, light login screen)
+if [ $LITE -eq 0 ]; then
+    install -d /etc/sddm.conf.d
+    cat > /etc/sddm.conf.d/theme.conf <<'SDDM'
 [Theme]
 Current=sddm-astronaut-theme
 ConfigFile=Themes/cyberpunk.conf
 SDDM
+fi
 
 # install mode marker (read by Hyprland on login)
 install -d /etc/arise
@@ -338,7 +383,7 @@ msg "Installation finished.
 
   User        : $USERNAME
   Disk        : $DISK
-  Mode        : $([[ $LITE -eq 1 ]] && echo Lite || echo Full)
+  Mode        : $([[ $LITE -eq 1 ]] && echo "Lite (minimal apps, no effects)" || echo "Full (all apps + dev tools)")
   Encryption  : $([[ $LUKS -eq 1 ]] && echo "LUKS2" || echo "none")
 
 Remove the installation media and reboot."

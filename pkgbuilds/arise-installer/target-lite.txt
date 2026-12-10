@@ -1,0 +1,21 @@
+# Packages that must never be installed on a Lite system.
+#
+# Lite installs target-minimal.txt only. This list is a safety net: if one of
+# these ever ends up in target-minimal.txt by mistake, the installer strips it
+# again for Lite. It also documents exactly what Full adds on top of minimal.
+audacious
+audacious-plugins
+btop
+cups
+cups-pdf
+fwupd
+hunspell-en_us
+libreoffice-fresh
+nodejs
+npm
+python-pip
+sddm-astronaut-theme
+timeshift
+visual-studio-code-bin
+yazi
+zoxide

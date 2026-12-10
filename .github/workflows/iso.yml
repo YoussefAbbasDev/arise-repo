@@ -46,15 +46,28 @@ jobs:
             echo "::warning::GPG_PRIVATE_KEY is not set, the ISO will be published UNSIGNED"
           fi
 
-      - name: Build extra packages (Brave)
+      - name: Build extra packages (Brave, Visual Studio Code)
         run: |
           set -euo pipefail
           useradd -m builder
           chown -R builder .
+
           su builder -c 'cd iso/extra/brave-bin && makepkg -f --noconfirm --nodeps'
+
+          # Read the current stable version from Microsoft's update API so the
+          # package carries a real version instead of "latest".
+          VSCODE_VER=$(curl -fsSL https://update.code.visualstudio.com/api/update/linux-x64/stable/latest \
+            | sed -n 's/.*"productVersion":"\([^"]*\)".*/\1/p' | head -n1) || true
+          echo "Visual Studio Code: ${VSCODE_VER:-latest}"
+          if [ -n "${VSCODE_VER:-}" ]; then
+            su builder -c "cd iso/extra/visual-studio-code-bin && VSCODE_VERSION='$VSCODE_VER' makepkg -f --noconfirm --nodeps"
+          else
+            su builder -c 'cd iso/extra/visual-studio-code-bin && makepkg -f --noconfirm --nodeps'
+          fi
+
           mkdir -p x86_64
-          cp iso/extra/brave-bin/*.pkg.tar.zst x86_64/
-          ls -lh x86_64/brave-bin-*.pkg.tar.zst
+          cp iso/extra/*/*.pkg.tar.zst x86_64/
+          ls -lh x86_64/*.pkg.tar.zst
 
       - name: Assemble profile and local repo
         run: |
@@ -155,6 +168,10 @@ jobs:
             echo "ARise Linux ${VERSION} - Arch-based Hyprland live ISO."
             echo ""
             echo "New in this release:"
+            echo "- Full or Lite install: Lite is a genuinely minimal package set (no office suite,"
+            echo "  music player, printing, snapshots, firmware updates or developer tools)"
+            echo "- First-run welcome app (arise-welcome): shortcuts, space saving and self-removal"
+            echo "- Full ships Visual Studio Code (official build), Node.js, npm and Python"
             echo "- Brave as the default browser, with native Wayland and privacy defaults"
             echo "- Daily-use apps: Zathura (PDF), LibreOffice, Audacious, btop, file-roller"
             echo "- yay (AUR helper), playerctl, Bluetooth manager, xdg-desktop-portal-gtk"

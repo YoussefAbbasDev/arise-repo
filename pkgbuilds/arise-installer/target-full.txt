@@ -1,0 +1,17 @@
+# Packages installed on top of target-minimal.txt when Full is chosen.
+audacious
+audacious-plugins
+btop
+cups
+cups-pdf
+fwupd
+hunspell-en_us
+libreoffice-fresh
+nodejs
+npm
+python
+python-pip
+sddm-astronaut-theme
+timeshift
+yazi
+zoxide
