@@ -177,7 +177,7 @@ jobs:
             echo "- yay (AUR helper), playerctl, Bluetooth manager, xdg-desktop-portal-gtk"
             echo "- Auto-lock via hypridle + themed hyprlock, power menu (SUPER+Escape)"
             echo "- Optional LUKS2 disk encryption in the installer"
-            echo "- Full or Lite install (no blur/shadows/animations); switch later with arise-mode"
+            echo "- One switch for effects: arise-mode lite/full drops blur, shadows and animations"
             echo "- ufw firewall enabled by default, zram swap, journal and sysctl tuning"
             echo "- sbctl + guided 'arise-secureboot' helper"
             echo "- Sunrise identity: logo, lockup, 6 wallpapers (ink, dawn, grid, mono, light, nebula)"
