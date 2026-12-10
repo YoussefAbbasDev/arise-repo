@@ -197,9 +197,12 @@ if [[ -n "$BRAVE_PKG" ]]; then
     echo "== Installing Brave =="
     mkdir -p /mnt/var/cache/pacman/pkg
     cp "$BRAVE_PKG" /mnt/var/cache/pacman/pkg/
+    if [ -f "$BRAVE_PKG.sig" ]; then
+        cp "$BRAVE_PKG.sig" /mnt/var/cache/pacman/pkg/
+    fi
     arch-chroot /mnt pacman -U --noconfirm "/var/cache/pacman/pkg/$(basename "$BRAVE_PKG")" \
         || echo "!! Brave install failed, install it later with: yay -S brave-bin"
-    rm -f "/mnt/var/cache/pacman/pkg/$(basename "$BRAVE_PKG")"
+    rm -f "/mnt/var/cache/pacman/pkg/$(basename "$BRAVE_PKG")" "/mnt/var/cache/pacman/pkg/$(basename "$BRAVE_PKG").sig"
 else
     echo "!! brave package not found on the ISO, skipping browser"
 fi
