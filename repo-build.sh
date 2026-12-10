@@ -34,7 +34,7 @@ done
 mkdir -p x86_64
 rm -f x86_64/arise-repo.db x86_64/arise-repo.files
 rm -f x86_64/arise-repo.db.tar.zst x86_64/arise-repo.files.tar.zst x86_64/*.old
-cp pkgbuilds/*/*.pkg.tar.zst x86_64/
+cp pkgbuilds/*/*.pkg.tar.zst x86_64/ 2>/dev/null || true
 [ -d vendor ] && cp vendor/*.pkg.tar.zst x86_64/ 2>/dev/null || true
 
 # Drop packages that are no longer produced (old versions, debug packages).
