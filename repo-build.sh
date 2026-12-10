@@ -48,17 +48,17 @@ for d in pkgbuilds/*/; do
     done < <( cd "$d" && makepkg --printsrcinfo 2>/dev/null | sed -n 's/^[[:space:]]*pkgname = //p' )
 done
 for f in vendor/*.pkg.tar.zst; do
-    [ -e "$f" ] && KEEP["${f##*/}"]=1
+    if [ -e "$f" ]; then KEEP["${f##*/}"]=1; fi
 done
 for f in x86_64/*.pkg.tar.zst; do
     b=${f##*/}
-    [ -n "${KEEP[$b]:-}" ] && continue
+    if [ -n "${KEEP[$b]:-}" ]; then continue; fi
     stale=0
     if [[ "$b" == *-debug-* ]]; then
         stale=1
     else
         for n in "${!NAMES[@]}"; do
-            [[ "$b" == "$n"-* ]] && { stale=1; break; }
+            if [[ "$b" == "$n"-* ]]; then stale=1; break; fi
         done
     fi
     if [ "$stale" -eq 1 ]; then
