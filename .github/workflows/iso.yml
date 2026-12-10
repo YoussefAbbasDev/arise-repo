@@ -85,19 +85,18 @@ jobs:
           cp x86_64/*.pkg.tar.zst /opt/arise-repo/
           cp x86_64/*.pkg.tar.zst /build/airootfs/opt/arise-repo/
 
-          # The live ISO ships its own copy of the repo (Brave is only here).
-          # Sign the local packages and database when the key is available.
+          # The live ISO carries its own copy of the repo. pacstrap reads it
+          # with a keyring that does not know the ARise key, and the ISO itself
+          # is what users verify, so the in-ISO repo is rebuilt unsigned.
+          for dir in /opt/arise-repo /build/airootfs/opt/arise-repo; do
+            rm -f "$dir"/*.sig "$dir"/arise-repo.db* "$dir"/arise-repo.files*
+            ( cd "$dir" && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst )
+            echo "repo: $dir -> $(ls -1 "$dir"/*.pkg.tar.zst | wc -l) packages"
+          done
+
           if [ -n "${SIGN_KEYID:-}" ]; then
-            for f in /opt/arise-repo/*.pkg.tar.zst /build/airootfs/opt/arise-repo/*.pkg.tar.zst; do
-              [ -f "$f.sig" ] || gpg --batch --yes --detach-sign -u "$SIGN_KEYID" "$f"
-            done
-            ( cd /opt/arise-repo && repo-add -q -s -k "$SIGN_KEYID" arise-repo.db.tar.zst ./*.pkg.tar.zst )
-            ( cd /build/airootfs/opt/arise-repo && repo-add -q -s -k "$SIGN_KEYID" arise-repo.db.tar.zst ./*.pkg.tar.zst )
             gpg --batch --yes --armor --export "$SIGN_KEYID" > /opt/arise-repo/arise-repo.gpg
             cp /opt/arise-repo/arise-repo.gpg /build/airootfs/opt/arise-repo/arise-repo.gpg
-          else
-            ( cd /opt/arise-repo && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst )
-            ( cd /build/airootfs/opt/arise-repo && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst )
           fi
 
           VERSION=$(sed -n 's/^iso_version="\(.*\)"/\1/p' /build/profiledef.sh)
