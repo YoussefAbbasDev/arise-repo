@@ -46,14 +46,17 @@ jobs:
             echo "::warning::GPG_PRIVATE_KEY is not set, the ISO will be published UNSIGNED"
           fi
 
-      - name: Build extra packages (Brave, Visual Studio Code)
+      - name: Build Brave
         run: |
           set -euo pipefail
-          useradd -m builder
+          id builder >/dev/null 2>&1 || useradd -m builder
           chown -R builder .
-
           su builder -c 'cd iso/extra/brave-bin && makepkg -f --noconfirm --nodeps'
+          ls -lh iso/extra/brave-bin/*.pkg.tar.zst
 
+      - name: Build Visual Studio Code
+        run: |
+          set -euo pipefail
           # Read the current stable version from Microsoft's update API so the
           # package carries a real version instead of "latest".
           VSCODE_VER=$(curl -fsSL https://update.code.visualstudio.com/api/update/linux-x64/stable/latest \
@@ -64,7 +67,11 @@ jobs:
           else
             su builder -c 'cd iso/extra/visual-studio-code-bin && makepkg -f --noconfirm --nodeps'
           fi
+          ls -lh iso/extra/visual-studio-code-bin/*.pkg.tar.zst
 
+      - name: Collect extra packages
+        run: |
+          set -euo pipefail
           mkdir -p x86_64
           cp iso/extra/*/*.pkg.tar.zst x86_64/
           ls -lh x86_64/*.pkg.tar.zst

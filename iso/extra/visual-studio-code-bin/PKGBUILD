@@ -14,8 +14,8 @@ provides=('code' 'vscode')
 conflicts=('code' 'code-git' 'visual-studio-code' 'vscode-bin')
 options=(!strip !debug)
 
-source=("vscode-linux-x64.tar.gz::https://update.code.visualstudio.com/${VSCODE_VERSION:-latest}/linux-x64/stable")
-sha256sums=('SKIP')
+source=("vscode-linux-x64.tar.gz::https://update.code.visualstudio.com/${VSCODE_VERSION:-latest}/linux-x64/stable" 'code.desktop')
+sha256sums=('SKIP' 'SKIP')
 
 package() {
     install -dm755 "$pkgdir/opt/visual-studio-code-bin"
