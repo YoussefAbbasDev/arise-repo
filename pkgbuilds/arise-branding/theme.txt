@@ -23,5 +23,5 @@ desktop-color: "#0b0b12"
     width = 100%
     align = "center"
     color = "#6f6f85"
-    text = "ARise Linux 1.0  -  arise-linux.vercel.app"
+    text = "ARise Linux 1.2  -  arise-linux.vercel.app"
 }

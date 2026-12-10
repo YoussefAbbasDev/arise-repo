@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Power Menu
+Name[ar]=قائمة الطاقة
+Comment=Lock, log out, suspend, restart or shut down
+Comment[ar]=قفل، خروج، سبات، إعادة تشغيل أو إغلاق
+Exec=arise-power
+Icon=system-shutdown
+Terminal=false
+Categories=System;
+Keywords=power;logout;shutdown;reboot;suspend;lock;

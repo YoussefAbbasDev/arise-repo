@@ -3,6 +3,7 @@ pkgver=1.1
 pkgrel=1
 pkgdesc="ARise Linux command line tools: theme, update, sync, info"
 arch=('any')
+options=(!debug)
 url="https://arise-linux.vercel.app/"
 license=('GPL')
 depends=('bash' 'pacman-contrib' 'python-pywal' 'fastfetch')

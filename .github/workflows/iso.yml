@@ -26,9 +26,19 @@ jobs:
           pacman -Su --noconfirm
           pacman -S --noconfirm --needed \
             archiso squashfs-tools libisoburn mtools dosfstools syslinux \
-            zstd erofs-utils libarchive github-cli git
+            zstd erofs-utils libarchive github-cli git base-devel
           pacman -Scc --noconfirm
           df -h /
+
+      - name: Build extra packages (Brave)
+        run: |
+          set -euo pipefail
+          useradd -m builder
+          chown -R builder .
+          su builder -c 'cd iso/extra/brave-bin && makepkg -f --noconfirm --nodeps'
+          mkdir -p x86_64
+          cp iso/extra/brave-bin/*.pkg.tar.zst x86_64/
+          ls -lh x86_64/brave-bin-*.pkg.tar.zst
 
       - name: Assemble profile and local repo
         run: |
@@ -110,6 +120,14 @@ jobs:
             echo "ARise Linux ${VERSION} - Arch-based Hyprland live ISO."
             echo ""
             echo "New in this release:"
+            echo "- Brave as the default browser, with native Wayland and privacy defaults"
+            echo "- Daily-use apps: Zathura (PDF), LibreOffice, Audacious, btop, file-roller"
+            echo "- yay (AUR helper), playerctl, Bluetooth manager, xdg-desktop-portal-gtk"
+            echo "- Auto-lock via hypridle + themed hyprlock, power menu (SUPER+Escape)"
+            echo "- Optional LUKS2 disk encryption in the installer"
+            echo "- Full or Lite install (no blur/shadows/animations); switch later with arise-mode"
+            echo "- ufw firewall enabled by default, zram swap, journal and sysctl tuning"
+            echo "- sbctl + guided 'arise-secureboot' helper"
             echo "- Sunrise identity: logo, lockup, 6 wallpapers (ink, dawn, grid, mono, light, nebula)"
             echo "- Cairo + Noto Sans Arabic, RTL-ready fontconfig, Arabic locales (ar_EG, ar_SA)"
             echo "- AR/EN keyboard indicator in waybar (click to toggle)"

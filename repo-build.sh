@@ -15,17 +15,58 @@ else
 fi
 
 echo "== building packages =="
+# Only rebuild a package when its exact version is not in the repo yet.
+# This keeps weekly CI runs fast and avoids re-committing large binaries
+# (e.g. brave-bin) that did not change.
 for d in pkgbuilds/*/; do
     name=$(basename "$d")
+    pkgfile=$( cd "$REPO/$d" && makepkg --packagelist 2>/dev/null )
+    pkgfile=${pkgfile%%$'\n'*}
+    pkgfile=${pkgfile##*/}
+    if [ -n "$pkgfile" ] && [ -f "$REPO/x86_64/$pkgfile" ]; then
+        echo "-- $name (up to date: $pkgfile)"
+        continue
+    fi
     echo "-- $name"
     ( cd "$REPO/$d" && makepkg -f --noconfirm --nodeps >/dev/null )
 done
 
 mkdir -p x86_64
-rm -f x86_64/*.pkg.tar.zst x86_64/arise-repo.db x86_64/arise-repo.files
+rm -f x86_64/arise-repo.db x86_64/arise-repo.files
 rm -f x86_64/arise-repo.db.tar.zst x86_64/arise-repo.files.tar.zst x86_64/*.old
 cp pkgbuilds/*/*.pkg.tar.zst x86_64/
 [ -d vendor ] && cp vendor/*.pkg.tar.zst x86_64/ 2>/dev/null || true
+
+# Drop packages that are no longer produced (old versions, debug packages).
+declare -A KEEP=() NAMES=()
+for d in pkgbuilds/*/; do
+    while IFS= read -r f; do
+        [ -n "$f" ] && KEEP["${f##*/}"]=1
+    done < <( cd "$d" && makepkg --packagelist 2>/dev/null || true )
+    while IFS= read -r n; do
+        [ -n "$n" ] && NAMES["$n"]=1
+    done < <( cd "$d" && makepkg --printsrcinfo 2>/dev/null | sed -n 's/^[[:space:]]*pkgname = //p' )
+done
+for f in vendor/*.pkg.tar.zst; do
+    [ -e "$f" ] && KEEP["${f##*/}"]=1
+done
+for f in x86_64/*.pkg.tar.zst; do
+    b=${f##*/}
+    [ -n "${KEEP[$b]:-}" ] && continue
+    stale=0
+    if [[ "$b" == *-debug-* ]]; then
+        stale=1
+    else
+        for n in "${!NAMES[@]}"; do
+            [[ "$b" == "$n"-* ]] && { stale=1; break; }
+        done
+    fi
+    if [ "$stale" -eq 1 ]; then
+        echo "   prune $b"
+        rm -f "$f"
+    fi
+done
+unset KEEP NAMES
 
 ( cd x86_64 && repo-add -q arise-repo.db.tar.zst ./*.pkg.tar.zst >/dev/null )
 cp --remove-destination x86_64/arise-repo.db.tar.zst x86_64/arise-repo.db

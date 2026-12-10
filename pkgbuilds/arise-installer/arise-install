@@ -1,6 +1,6 @@
 #!/bin/bash
 # ARise Linux guided installer (dialog TUI)
-# Sections: disk -> user -> packages -> bootloader
+# Sections: disk -> identity -> mode -> encryption -> partition -> packages -> boot
 set -uo pipefail
 
 if [[ ${EUID} -ne 0 ]]; then
@@ -9,8 +9,11 @@ fi
 
 export DIALOGRC=/etc/arise-dialogrc
 TITLE="ARise Linux Installer"
-BACKTITLE="ARise Linux 1.1  |  arise-linux.vercel.app"
+BACKTITLE="ARise Linux 1.2  |  arise-linux.vercel.app"
 DIA=dialog
+
+LUKS_NAME="cryptroot"
+LUKS_UUID=""
 
 die() { $DIA --title "$TITLE" --msgbox "ERROR: $*\n\nInstallation aborted." 12 70; clear; exit 1; }
 msg() { $DIA --backtitle "$BACKTITLE" --title "$TITLE" --msgbox "$1" 15 72; }
@@ -20,6 +23,9 @@ cleanup_mounts() {
     for m in /mnt/boot /mnt; do
         mountpoint -q "$m" 2>/dev/null && umount -R "$m" 2>/dev/null
     done
+    if cryptsetup status "$LUKS_NAME" >/dev/null 2>&1; then
+        cryptsetup close "$LUKS_NAME" 2>/dev/null
+    fi
 }
 
 trap 'cleanup_mounts' EXIT
@@ -78,17 +84,39 @@ GPU=$( $DIA --backtitle "$BACKTITLE" --title "Graphics" --menu "GPU driver:" 16 
     2 "NVIDIA (proprietary)" \
     3 "Virtual machine (VMware/VirtualBox)" 3>&1 1>&2 2>&3 ) || exit 0
 
+# ---------- 4. install mode ----------
+MODE=$( $DIA --backtitle "$BACKTITLE" --title "Installation type" --menu \
+"Choose how ARise should look and perform.\n\nYou can switch later with: sudo arise-mode lite|full" 18 76 4 \
+    1 "Full    - blur, shadows, animations (recommended)" \
+    2 "Lite    - no effects, low RAM/CPU, old hardware" 3>&1 1>&2 2>&3 ) || exit 0
+[[ "$MODE" == "2" ]] && LITE=1 || LITE=0
+
+# ---------- 5. encryption ----------
+LUKS=0
+LUKS_PASS=""
+if yesno "Encrypt the disk with LUKS2?\n\nYou will type a passphrase at every boot.\nIf you forget it, your data cannot be recovered.\n\n(Recommended for laptops)"; then
+    LUKS=1
+    while :; do
+        E1=$( $DIA --backtitle "$BACKTITLE" --title "Disk encryption" --insecure --passwordbox "Encryption passphrase (min 8 characters):" 10 66 3>&1 1>&2 2>&3 ) || exit 0
+        E2=$( $DIA --backtitle "$BACKTITLE" --title "Disk encryption" --insecure --passwordbox "Repeat passphrase:" 10 66 3>&1 1>&2 2>&3 ) || exit 0
+        if [[ ${#E1} -ge 8 && "$E1" == "$E2" ]]; then LUKS_PASS="$E1"; break; fi
+        msg "Passphrases must match and be at least 8 characters."
+    done
+fi
+
 $DIA --backtitle "$BACKTITLE" --title "Summary" --yesno "
-  Disk      : $DISK ($DSIZE)
-  Hostname  : $HOSTNAME
-  User      : $USERNAME
-  Timezone  : $TZ
-  Language  : $LANG_CODE
-  GPU       : $GPU
+  Disk        : $DISK ($DSIZE)
+  Hostname    : $HOSTNAME
+  User        : $USERNAME
+  Timezone    : $TZ
+  Language    : $LANG_CODE
+  Graphics    : $GPU
+  Mode        : $([[ $LITE -eq 1 ]] && echo Lite || echo Full)
+  Encryption  : $([[ $LUKS -eq 1 ]] && echo "LUKS2" || echo "none")
 
-  Proceed with installation?" 18 72 || { clear; exit 0; }
+  Proceed with installation?" 20 74 || { clear; exit 0; }
 
-# ---------- 4. partition ----------
+# ---------- 6. partition ----------
 clear
 echo "== Partitioning $DISK =="
 if [[ -d /sys/firmware/efi ]]; then
@@ -96,14 +124,14 @@ if [[ -d /sys/firmware/efi ]]; then
     parted -s "$DISK" mklabel gpt
     parted -s "$DISK" mkpart ESP fat32 1MiB 513MiB
     parted -s "$DISK" set 1 esp on
-    parted -s "$DISK" mkpart root ext4 513MiB 100%
+    parted -s "$DISK" mkpart root 513MiB 100%
 else
     UEFI=0
     parted -s "$DISK" mklabel gpt
     parted -s "$DISK" mkpart bios_grub 1MiB 2MiB
     parted -s "$DISK" set 1 bios_grub on
     parted -s "$DISK" mkpart boot ext4 2MiB 1026MiB
-    parted -s "$DISK" mkpart root ext4 1026MiB 100%
+    parted -s "$DISK" mkpart root 1026MiB 100%
 fi
 
 if [[ $UEFI -eq 1 ]]; then
@@ -120,19 +148,31 @@ if [[ $UEFI -eq 1 ]]; then
 else
     mkfs.ext4 -q -L ARISE_BOOT "$PART_BOOT" || die "mkfs boot failed"
 fi
-mkfs.ext4 -q -L ARISE_ROOT "$PART_ROOT" || die "mkfs root failed"
+
+if [[ $LUKS -eq 1 ]]; then
+    echo "== Creating LUKS2 container (argon2id) =="
+    printf '%s' "$LUKS_PASS" | cryptsetup luksFormat --type luks2 --pbkdf argon2id \
+        --label ARISE_CRYPT --key-file - "$PART_ROOT" || die "cryptsetup luksFormat failed"
+    printf '%s' "$LUKS_PASS" | cryptsetup open --key-file - "$PART_ROOT" "$LUKS_NAME" || die "cryptsetup open failed"
+    LUKS_UUID=$(cryptsetup luksUUID "$PART_ROOT")
+    ROOT_DEV="/dev/mapper/$LUKS_NAME"
+else
+    ROOT_DEV="$PART_ROOT"
+fi
+LUKS_PASS=""
+
+mkfs.ext4 -q -L ARISE_ROOT "$ROOT_DEV" || die "mkfs root failed"
 
 echo "== Mounting =="
-mount "$PART_ROOT" /mnt || die "mount root failed"
+mount "$ROOT_DEV" /mnt || die "mount root failed"
+mkdir -p /mnt/boot
 if [[ $UEFI -eq 1 ]]; then
-    mkdir -p /mnt/boot
     mount "$PART_ESP" /mnt/boot || die "mount ESP failed"
 else
-    mkdir -p /mnt/boot
     mount "$PART_BOOT" /mnt/boot || die "mount boot failed"
 fi
 
-# ---------- 5. pacstrap ----------
+# ---------- 7. pacstrap ----------
 TARGET_PKGS="/usr/share/arise/target-packages.txt"
 [[ -f $TARGET_PKGS ]] || die "missing $TARGET_PKGS"
 
@@ -141,11 +181,32 @@ pacstrap -K /mnt base linux linux-firmware mkinitcpio grub efibootmgr dosfstools
     networkmanager sudo nano vim dialog || die "pacstrap base failed"
 
 echo "== Installing ARise desktop =="
-pacstrap -K /mnt $(cat "$TARGET_PKGS") || die "pacstrap desktop failed"
+# Lite install skips the heavyweight office suite; everything else is shared.
+LITE_EXCLUDE=" libreoffice-fresh "
+INSTALL_PKGS=()
+while IFS= read -r pkg; do
+    [[ -z "$pkg" || "$pkg" == \#* ]] && continue
+    [[ $LITE -eq 1 && "$LITE_EXCLUDE" == *" $pkg "* ]] && continue
+    INSTALL_PKGS+=("$pkg")
+done < "$TARGET_PKGS"
+pacstrap -K /mnt "${INSTALL_PKGS[@]}" || die "pacstrap desktop failed"
+
+# Brave ships on the ISO (its package is too large for the git-hosted repo).
+BRAVE_PKG=$(ls /opt/arise-repo/brave-bin-*.pkg.tar.zst 2>/dev/null | head -n1 || true)
+if [[ -n "$BRAVE_PKG" ]]; then
+    echo "== Installing Brave =="
+    mkdir -p /mnt/var/cache/pacman/pkg
+    cp "$BRAVE_PKG" /mnt/var/cache/pacman/pkg/
+    arch-chroot /mnt pacman -U --noconfirm "/var/cache/pacman/pkg/$(basename "$BRAVE_PKG")" \
+        || echo "!! Brave install failed, install it later with: yay -S brave-bin"
+    rm -f "/mnt/var/cache/pacman/pkg/$(basename "$BRAVE_PKG")"
+else
+    echo "!! brave package not found on the ISO, skipping browser"
+fi
 
 genfstab -U /mnt >> /mnt/etc/fstab || die "genfstab failed"
 
-# ---------- 6. configure ----------
+# ---------- 8. configure ----------
 echo "== Configuring =="
 cp /etc/resolv.conf /mnt/etc/resolv.conf
 
@@ -165,13 +226,52 @@ cat > /etc/hosts <<HOSTS
 ::1 localhost
 127.0.1.1 $HOSTNAME.localdomain $HOSTNAME
 HOSTS
+
+# default dotfiles must exist before useradd so the user gets them
+cp -a /usr/share/arise/skel/. /etc/skel/ 2>/dev/null || true
 useradd -m -G wheel,video,audio,input,storage -s /bin/bash $USERNAME
+cp -a /usr/share/arise/skel/. /home/$USERNAME/ 2>/dev/null || true
+chown -R $USERNAME:$USERNAME /home/$USERNAME
 echo "$USERNAME:$P1" | chpasswd
 echo "root:$P1" | chpasswd
 echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
 chmod 440 /etc/sudoers.d/10-wheel
-cp -a /usr/share/arise/skel/. /etc/skel/ 2>/dev/null || true
-systemctl enable NetworkManager sddm fstrim.timer
+sudo -u $USERNAME -H xdg-user-dirs-update 2>/dev/null || true
+
+systemctl enable NetworkManager sddm fstrim.timer bluetooth power-profiles-daemon ufw
+systemctl enable systemd-timesyncd paccache.timer fwupd-refresh.timer 2>/dev/null || true
+
+# firewall: deny inbound, allow outbound
+if [ -f /etc/ufw/ufw.conf ]; then
+    sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
+    sed -i 's/^IPV6=.*/IPV6=yes/' /etc/default/ufw
+    sed -i 's/^DEFAULT_INPUT_POLICY=.*/DEFAULT_INPUT_POLICY="DROP"/' /etc/default/ufw
+fi
+
+# SDDM theme
+install -d /etc/sddm.conf.d
+cat > /etc/sddm.conf.d/theme.conf <<'SDDM'
+[Theme]
+Current=sddm-astronaut-theme
+ConfigFile=Themes/cyberpunk.conf
+SDDM
+
+# install mode marker (read by Hyprland on login)
+install -d /etc/arise
+if [ $LITE -eq 1 ]; then : > /etc/arise/lite; else rm -f /etc/arise/lite; fi
+
+# quiet, branded boot
+if ! grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub; then
+    echo 'GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 quiet splash"' >> /etc/default/grub
+else
+    sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 quiet splash"/' /etc/default/grub
+fi
+grep -q '^GRUB_DISABLE_OS_PROBER=' /etc/default/grub || echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
+
+# plymouth hook (installed system should splash like the ISO)
+if ! grep -qE '^HOOKS=.*\bplymouth\b' /etc/mkinitcpio.conf; then
+    sed -i -E 's/^(HOOKS=\(.*\budev)\b/\1 plymouth/' /etc/mkinitcpio.conf
+fi
 
 # --- ARise package repository ---
 if ! grep -q '^\[arise-repo\]' /etc/pacman.conf; then
@@ -186,17 +286,33 @@ fi
 mkinitcpio -P
 EOF
 
+if [[ $LUKS -eq 1 ]]; then
+    cat >> /mnt/root/setup.sh <<EOF
+# --- LUKS root: unlock in initramfs ---
+if ! grep -qE '^HOOKS=.*\bencrypt\b' /etc/mkinitcpio.conf; then
+    sed -i -E 's/^(HOOKS=\(.*)\bfilesystems\b/\1encrypt filesystems/' /etc/mkinitcpio.conf
+fi
+if grep -q '^GRUB_CMDLINE_LINUX=' /etc/default/grub; then
+    sed -i 's|^GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX="cryptdevice=UUID=$LUKS_UUID:$LUKS_NAME root=/dev/mapper/$LUKS_NAME"|' /etc/default/grub
+else
+    echo 'GRUB_CMDLINE_LINUX="cryptdevice=UUID=$LUKS_UUID:$LUKS_NAME root=/dev/mapper/$LUKS_NAME"' >> /etc/default/grub
+fi
+mkinitcpio -P
+EOF
+fi
+
 if [[ $GPU -eq 2 ]]; then
     cat >> /mnt/root/setup.sh <<'EOF'
 pacman -S --needed --noconfirm nvidia nvidia-utils nvidia-settings egl-wayland
 echo "options nvidia-drm modeset=1" > /etc/modprobe.d/nvidia.conf
+mkinitcpio -P
 EOF
 fi
 
 chmod +x /mnt/root/setup.sh
 arch-chroot /mnt /root/setup.sh || die "configuration failed"
 
-# ---------- 7. bootloader ----------
+# ---------- 9. bootloader ----------
 echo "== Bootloader =="
 if [[ $UEFI -eq 1 ]]; then
     arch-chroot /mnt grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=ARISE --recheck || die "grub-install failed"
@@ -208,12 +324,15 @@ arch-chroot /mnt bash -c 'arise-apply-branding >/dev/null 2>&1 || true'
 
 rm -f /mnt/root/setup.sh
 
-# ---------- 8. done ----------
+# ---------- 10. done ----------
 msg "Installation finished.
 
-  User: $USERNAME
-  Disk: $DISK
+  User        : $USERNAME
+  Disk        : $DISK
+  Mode        : $([[ $LITE -eq 1 ]] && echo Lite || echo Full)
+  Encryption  : $([[ $LUKS -eq 1 ]] && echo "LUKS2" || echo "none")
 
 Remove the installation media and reboot."
+
 clear
 exit 0

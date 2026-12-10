@@ -1,0 +1,12 @@
+{
+  "BraveRewardsDisabled": true,
+  "BraveWalletDisabled": true,
+  "BraveVPNDisabled": true,
+  "BraveAIChatEnabled": false,
+  "TorDisabled": true,
+  "BackgroundModeEnabled": false,
+  "MetricsReportingEnabled": false,
+  "SearchSuggestEnabled": false,
+  "DnsOverHttpsMode": "automatic",
+  "HardwareAccelerationModeEnabled": true
+}

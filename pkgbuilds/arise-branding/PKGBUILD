@@ -1,17 +1,21 @@
 pkgname=arise-branding
 pkgver=1.2
-pkgrel=2
+pkgrel=3
 pkgdesc="ARise Linux identity: logo, wallpapers, fonts, GTK/Plymouth theming, skel"
 arch=('any')
 url="https://arise-linux.vercel.app/"
 license=('custom')
 depends=('fontconfig')
 install=arise-branding.install
+options=(!debug)
 
 source=(
   'os-release' 'issue' 'lsb-release'
   'theme.txt' 'background.png'
   'colors.sh' 'arise-apply-branding' 'motd'
+  'arise-power' 'arise-mode' 'arise-secureboot' 'arise-power.desktop'
+  'zram-generator.conf' 'journald-arise.conf' '99-arise-sysctl.conf'
+  'brave-policy.json'
   'skel.tar.gz'
   # fonts
   'Cairo.ttf' 'NotoSansArabic.ttf' 'OFL-Cairo.txt' 'OFL-NotoSansArabic.txt'
@@ -28,6 +32,9 @@ sha256sums=(
   'SKIP' 'SKIP' 'SKIP'
   'SKIP' 'SKIP'
   'SKIP' 'SKIP' 'SKIP'
+  'SKIP' 'SKIP' 'SKIP' 'SKIP'
+  'SKIP' 'SKIP' 'SKIP'
+  'SKIP'
   'SKIP'
   'SKIP' 'SKIP' 'SKIP' 'SKIP'
   'SKIP' 'SKIP' 'SKIP'
@@ -45,6 +52,19 @@ package() {
 
   install -Dm644 "$srcdir/colors.sh"            "$pkgdir/usr/share/arise/branding/colors.sh"
   install -Dm755 "$srcdir/arise-apply-branding" "$pkgdir/usr/bin/arise-apply-branding"
+  install -Dm755 "$srcdir/arise-power"          "$pkgdir/usr/bin/arise-power"
+  install -Dm755 "$srcdir/arise-mode"           "$pkgdir/usr/bin/arise-mode"
+  install -Dm755 "$srcdir/arise-secureboot"     "$pkgdir/usr/bin/arise-secureboot"
+  install -Dm644 "$srcdir/arise-power.desktop"  "$pkgdir/usr/share/applications/arise-power.desktop"
+
+  # ---- lightweight / system tuning -------------------------------------
+  install -Dm644 "$srcdir/zram-generator.conf"  "$pkgdir/etc/systemd/zram-generator.conf"
+  install -Dm644 "$srcdir/journald-arise.conf"  "$pkgdir/etc/systemd/journald.conf.d/arise.conf"
+  install -Dm644 "$srcdir/99-arise-sysctl.conf" "$pkgdir/etc/sysctl.d/99-arise.conf"
+  install -d "$pkgdir/etc/arise"
+
+  # ---- Brave defaults ---------------------------------------------------
+  install -Dm644 "$srcdir/brave-policy.json"    "$pkgdir/etc/brave/policies/managed/arise.json"
 
   # ---- GRUB theme -------------------------------------------------------
   install -Dm644 "$srcdir/theme.txt"      "$pkgdir/usr/share/grub/themes/arise/theme.txt"
@@ -87,6 +107,9 @@ package() {
   # ---- default dotfiles -------------------------------------------------
   install -dm755 "$pkgdir/usr/share/arise/skel"
   tar -xzf "$srcdir/skel.tar.gz" -C "$pkgdir/usr/share/arise/skel"
+  # system-wide fallback associations (used when a user has no mimeapps.list)
+  install -Dm644 "$pkgdir/usr/share/arise/skel/.config/mimeapps.list" \
+      "$pkgdir/etc/xdg/mimeapps.list"
 
   install -dm755 "$pkgdir/usr/share/arise"
   echo "$pkgver" > "$pkgdir/usr/share/arise/version"

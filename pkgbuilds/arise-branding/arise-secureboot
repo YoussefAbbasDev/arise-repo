@@ -1,0 +1,65 @@
+#!/bin/bash
+# ARise Linux · guided Secure Boot setup (sbctl)
+#
+# This is deliberately interactive: enrolling keys is the point of no return,
+# and a wrong step can leave a machine unable to boot. Read the prompts.
+set -euo pipefail
+
+if [ "$(id -u)" -ne 0 ]; then
+    exec sudo -- "$0" "$@"
+fi
+
+if [ ! -d /sys/firmware/efi ]; then
+    echo "Secure Boot needs UEFI. This system booted in BIOS mode." >&2
+    exit 1
+fi
+
+if ! command -v sbctl >/dev/null 2>&1; then
+    echo "sbctl is not installed. Run: sudo pacman -S sbctl" >&2
+    exit 1
+fi
+
+echo "== current state =="
+sbctl status || true
+echo
+
+if ! sbctl status | grep -qi "Setup Mode:.*Enabled"; then
+    cat <<'EOF'
+Secure Boot is not in Setup Mode (or is already enabled).
+
+To continue:
+  1. Reboot into your firmware settings (usually F2 / Del / F12).
+  2. Clear/reset the Secure Boot keys ("Restore Factory Keys" then
+     "Delete all Secure Boot variables", wording varies by vendor).
+  3. Boot back into ARise and run this command again.
+EOF
+    exit 1
+fi
+
+cat <<'EOF'
+This will:
+  - create your own Secure Boot keys,
+  - enrol them, keeping the Microsoft certificates (needed by some
+    firmware, option ROMs and GPU drivers),
+  - sign the ARise GRUB bootloader and enable the sbctl hook so future
+    kernel/GRUB updates stay signed.
+
+Only continue on a machine you can recover with a firmware reset.
+EOF
+
+read -r -p "Type YES to continue: " answer
+[ "$answer" = "YES" ] || { echo "aborted"; exit 1; }
+
+sbctl create-keys
+sbctl enroll-keys --microsoft
+
+GRUB_EFI=/boot/EFI/ARISE/grubx64.efi
+if [ -f "$GRUB_EFI" ]; then
+    sbctl sign -s "$GRUB_EFI"
+else
+    echo "warning: $GRUB_EFI not found, sign your bootloader manually with: sbctl sign -s <file>" >&2
+fi
+
+sbctl verify || true
+echo
+echo "Done. Reboot, enable Secure Boot in the firmware, and check: sbctl status"

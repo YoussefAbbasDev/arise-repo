@@ -1,11 +1,12 @@
 pkgname=arise-installer
-pkgver=1.1
-pkgrel=2
+pkgver=1.2
+pkgrel=1
 pkgdesc="ARise Linux guided installer (dialog TUI)"
 arch=('any')
+options=(!debug)
 url="https://arise-linux.vercel.app/"
 license=('GPL')
-depends=('dialog' 'parted' 'dosfstools' 'grub' 'efibootmgr' 'arch-install-scripts')
+depends=('dialog' 'parted' 'dosfstools' 'grub' 'efibootmgr' 'arch-install-scripts' 'cryptsetup')
 source=('arise-install' 'target-packages.txt' 'arise-dialogrc')
 sha256sums=('SKIP' 'SKIP' 'SKIP')
 

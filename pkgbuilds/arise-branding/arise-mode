@@ -1,0 +1,27 @@
+#!/bin/sh
+# ARise Linux · switch between the full desktop and the lightweight mode.
+# Lite mode disables blur/shadows/animations; log out and back in to apply.
+set -u
+
+if [ "$(id -u)" -ne 0 ]; then
+    exec sudo -- "$0" "$@"
+fi
+
+case "${1:-show}" in
+    lite)
+        mkdir -p /etc/arise
+        : > /etc/arise/lite
+        echo "Lite mode enabled. Log out and back in to apply."
+        ;;
+    full)
+        rm -f /etc/arise/lite
+        echo "Full mode enabled. Log out and back in to apply."
+        ;;
+    show|status|"")
+        if [ -e /etc/arise/lite ]; then echo "lite"; else echo "full"; fi
+        ;;
+    *)
+        echo "usage: arise-mode [lite|full|show]" >&2
+        exit 1
+        ;;
+esac

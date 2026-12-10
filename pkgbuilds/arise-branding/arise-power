@@ -1,0 +1,15 @@
+#!/bin/sh
+# ARise Linux · power menu (used by waybar and SUPER+Escape)
+set -u
+
+choice=$(printf '%s\n' "Lock" "Logout" "Suspend" "Reboot" "Shutdown" \
+    | rofi -dmenu -theme arise -p "power" -i 2>/dev/null) || exit 0
+
+case "$choice" in
+    Lock)     hyprlock ;;
+    Logout)   hyprctl dispatch exit ;;
+    Suspend)  loginctl lock-session; systemctl suspend ;;
+    Reboot)   systemctl reboot ;;
+    Shutdown) systemctl poweroff ;;
+    *)        exit 0 ;;
+esac
