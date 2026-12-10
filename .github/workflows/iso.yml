@@ -69,7 +69,7 @@ jobs:
           # Sign the local packages and database when the key is available.
           if [ -n "${SIGN_KEYID:-}" ]; then
             for f in /opt/arise-repo/*.pkg.tar.zst /build/airootfs/opt/arise-repo/*.pkg.tar.zst; do
-              [ -f "$f.sig" ] || gpg --batch --yes --detach-sign --armor -u "$SIGN_KEYID" "$f"
+              [ -f "$f.sig" ] || gpg --batch --yes --detach-sign -u "$SIGN_KEYID" "$f"
             done
             ( cd /opt/arise-repo && repo-add -q -s -k "$SIGN_KEYID" arise-repo.db.tar.zst ./*.pkg.tar.zst )
             ( cd /build/airootfs/opt/arise-repo && repo-add -q -s -k "$SIGN_KEYID" arise-repo.db.tar.zst ./*.pkg.tar.zst )
@@ -106,7 +106,7 @@ jobs:
           ( cd /tmp/rel && sha256sum arise-iso-part* >> SHA256SUMS )
 
           if [ -n "${SIGN_KEYID:-}" ]; then
-            gpg --batch --yes --detach-sign --armor -u "$SIGN_KEYID" /tmp/rel/SHA256SUMS
+            gpg --batch --yes --detach-sign -u "$SIGN_KEYID" /tmp/rel/SHA256SUMS
             echo "SHA256SUMS signed with $SIGN_KEYID"
           fi
 

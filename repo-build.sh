@@ -83,10 +83,12 @@ if [ -n "$SIGN_KEY" ] && [ -f "$SIGN_KEY" ]; then
     echo "   key $KEYID"
     for f in x86_64/*.pkg.tar.zst; do
         if [ ! -f "$f.sig" ] || [ "$f" -nt "$f.sig" ]; then
-            gpg --batch --yes --detach-sign --armor -u "$KEYID" "$f"
+            gpg --batch --yes --detach-sign -u "$KEYID" "$f"
             echo "   signed ${f##*/}"
         fi
     done
+    # drop armored leftovers from older runs; pacman only looks for .sig
+    rm -f x86_64/*.pkg.tar.zst.asc
     gpg --batch --yes --armor --export "$KEYID" > x86_64/arise-repo.gpg
     ( cd x86_64 && repo-add -q -s -k "$KEYID" arise-repo.db.tar.zst ./*.pkg.tar.zst >/dev/null )
 else
