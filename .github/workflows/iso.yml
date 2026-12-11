@@ -81,6 +81,14 @@ jobs:
           mkdir -p /build
           tar xzf iso/profile.tar.gz -C /build
 
+          # The live system must know the same repo the build used, otherwise the
+          # installer's pacstrap cannot resolve arise-* (live ISO has no network
+          # repo configured by default).
+          mkdir -p /build/airootfs/etc
+          if [ ! -f /build/airootfs/etc/pacman.conf ]; then
+            cp /build/pacman.conf /build/airootfs/etc/pacman.conf
+          fi
+
           mkdir -p /opt/arise-repo /build/airootfs/opt/arise-repo
           cp x86_64/*.pkg.tar.zst /opt/arise-repo/
           cp x86_64/*.pkg.tar.zst /build/airootfs/opt/arise-repo/

@@ -9,7 +9,7 @@ fi
 
 export DIALOGRC=/etc/arise-dialogrc
 TITLE="ARise Linux Installer"
-BACKTITLE="ARise Linux 1.2  |  arise-linux.vercel.app"
+BACKTITLE="ARise Linux 1.3  |  arise-linux.vercel.app"
 DIA=dialog
 
 LUKS_NAME="cryptroot"
@@ -83,6 +83,11 @@ GPU=$( $DIA --backtitle "$BACKTITLE" --title "Graphics" --menu "GPU driver:" 16 
     1 "Automatic (Intel / AMD / Nouveau)" \
     2 "NVIDIA (proprietary)" \
     3 "Virtual machine (VMware/VirtualBox)" 3>&1 1>&2 2>&3 ) || exit 0
+case "$GPU" in
+    2) GPU_LABEL="NVIDIA (proprietary)" ;;
+    3) GPU_LABEL="Virtual machine (VMware/VirtualBox)" ;;
+    *) GPU_LABEL="Automatic (Intel / AMD / Nouveau)" ;;
+esac
 
 # ---------- 4. install mode ----------
 MODE=$( $DIA --backtitle "$BACKTITLE" --title "Installation type" --menu \
@@ -110,7 +115,7 @@ $DIA --backtitle "$BACKTITLE" --title "Summary" --yesno "
   User        : $USERNAME
   Timezone    : $TZ
   Language    : $LANG_CODE
-  Graphics    : $GPU
+  Graphics    : $GPU_LABEL
   Mode        : $([[ $LITE -eq 1 ]] && echo "Lite (minimal apps, no effects)" || echo "Full (all apps + dev tools)")
   Encryption  : $([[ $LUKS -eq 1 ]] && echo "LUKS2" || echo "none")
 

@@ -1,6 +1,6 @@
 pkgname=arise-branding
 pkgver=1.2
-pkgrel=7
+pkgrel=8
 pkgdesc="ARise Linux identity: logo, wallpapers, fonts, GTK/Plymouth theming, skel"
 arch=('any')
 url="https://arise-linux.vercel.app/"
