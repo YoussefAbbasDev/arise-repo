@@ -56,10 +56,15 @@ DSIZE=$(echo "${DISKS[$CH]}" | awk '{print $2}')
 yesno "ALL DATA on $DISK ($DSIZE) will be destroyed.\n\nAre you absolutely sure?" || { clear; exit 0; }
 
 # ---------- 3. identity ----------
-HOSTNAME=$( $DIA --backtitle "$BACKTITLE" --title "Hostname" --inputbox "Computer name:" 10 60 "arise" 3>&1 1>&2 2>&3 ) || exit 0
+# Empty fields mean the defaults, so typing a name never ends up glued to
+# "arise" (dialog input boxes are not pre-selected).
+HOSTNAME=$( $DIA --backtitle "$BACKTITLE" --title "Hostname" --inputbox "Computer name (leave empty for arise):" 10 60 "" 3>&1 1>&2 2>&3 ) || exit 0
+HOSTNAME=${HOSTNAME:-arise}
 [[ $HOSTNAME =~ ^[a-zA-Z0-9-]+$ ]] || die "Invalid hostname."
 
-USERNAME=$( $DIA --backtitle "$BACKTITLE" --title "Username" --inputbox "Your username (lowercase):" 10 60 "arise" 3>&1 1>&2 2>&3 ) || exit 0
+USERNAME=$( $DIA --backtitle "$BACKTITLE" --title "Username" --inputbox "Your username, lowercase (leave empty for arise):" 10 60 "" 3>&1 1>&2 2>&3 ) || exit 0
+USERNAME=${USERNAME:-arise}
+USERNAME=${USERNAME,,}
 [[ $USERNAME =~ ^[a-z][a-z0-9_-]*$ ]] || die "Invalid username."
 
 while :; do
@@ -124,6 +129,10 @@ $DIA --backtitle "$BACKTITLE" --title "Summary" --yesno "
 # ---------- 6. partition ----------
 clear
 echo "== Partitioning $DISK =="
+# Reinstalling over an existing ARise install: release anything still mounted
+# and drop stale filesystem signatures so mkfs never stops on a y/N prompt.
+cleanup_mounts
+wipefs -a "$DISK" >/dev/null 2>&1 || true
 if [[ -d /sys/firmware/efi ]]; then
     UEFI=1
     parted -s "$DISK" mklabel gpt
@@ -149,9 +158,9 @@ partprobe "$DISK" 2>/dev/null; sleep 2
 
 echo "== Formatting =="
 if [[ $UEFI -eq 1 ]]; then
-    mkfs.fat -F32 -n ARISE_ESP "$PART_ESP" || die "mkfs.fat failed"
+    mkfs.fat -F32 -I -n ARISE_ESP "$PART_ESP" || die "mkfs.fat failed"
 else
-    mkfs.ext4 -q -L ARISE_BOOT "$PART_BOOT" || die "mkfs boot failed"
+    mkfs.ext4 -q -F -L ARISE_BOOT "$PART_BOOT" || die "mkfs boot failed"
 fi
 
 if [[ $LUKS -eq 1 ]]; then
@@ -166,7 +175,7 @@ else
 fi
 LUKS_PASS=""
 
-mkfs.ext4 -q -L ARISE_ROOT "$ROOT_DEV" || die "mkfs root failed"
+mkfs.ext4 -q -F -L ARISE_ROOT "$ROOT_DEV" || die "mkfs root failed"
 
 echo "== Mounting =="
 mount "$ROOT_DEV" /mnt || die "mount root failed"
@@ -235,6 +244,9 @@ install_iso_pkg() {
 
 install_iso_pkg brave-bin Brave
 [[ $LITE -eq 0 ]] && install_iso_pkg visual-studio-code-bin "Visual Studio Code"
+
+# The cache only served this install; don't leave a few GB of packages behind.
+rm -rf /mnt/var/cache/pacman/pkg/* 2>/dev/null || true
 
 genfstab -U /mnt >> /mnt/etc/fstab || die "genfstab failed"
 
