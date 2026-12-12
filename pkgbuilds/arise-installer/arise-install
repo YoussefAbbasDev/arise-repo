@@ -74,8 +74,11 @@ while :; do
     msg "Passwords do not match (or empty). Try again."
 done
 
-TZ_ITEMS=("Africa/Cairo" "Egypt" off "Europe/London" "UK" off "Europe/Berlin" "Germany" off "America/New_York" "US East" off "Asia/Dubai" "UAE" off "UTC" "UTC" off)
-TZ=$( $DIA --backtitle "$BACKTITLE" --title "Timezone" --radiolist "Select timezone:" 18 60 8 "${TZ_ITEMS[@]}" 3>&1 1>&2 2>&3 ) || exit 0
+# First entry is pre-selected: a radiolist returns nothing when the user just
+# presses Enter with no item marked, which would leave the timezone empty.
+TZ_ITEMS=("Africa/Cairo" "Egypt" on "Europe/London" "UK" off "Europe/Berlin" "Germany" off "America/New_York" "US East" off "Asia/Dubai" "UAE" off "UTC" "UTC" off)
+TZ=$( $DIA --backtitle "$BACKTITLE" --title "Timezone" --radiolist "Select timezone (Space to mark, Enter to confirm):" 18 60 8 "${TZ_ITEMS[@]}" 3>&1 1>&2 2>&3 ) || exit 0
+[[ -n "$TZ" ]] || TZ="Africa/Cairo"
 
 LOCALE=$( $DIA --backtitle "$BACKTITLE" --title "Language" --menu "System language:" 14 60 4 \
     1 "English (en_US)" 2 "Arabic (ar_EG)" 3>&1 1>&2 2>&3 ) || exit 0
